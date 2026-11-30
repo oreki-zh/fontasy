@@ -3,20 +3,69 @@
   const list = $("#familyList");
   if (!list) return;
   const state = { i: 0, axes: {}, italic: false, size: 72, glyph: null };
-  let uploadCount = 0;
   const cssFamily = f => `"${f.family}", ${f.script === "cjk" ? "var(--f-cjk)" : "var(--f-body)"}`;
   const canvasFamily = f => `"${f.family}", ${f.script === "cjk" ? '"Noto Serif SC", serif' : "sans-serif"}`;
   const axisLabel = a => (I18N.en["axis." + a.tag] ? t("axis." + a.tag) : a.tag);
+  const glyphSet = f => f.glyphSet || GLYPHS[f.script] || GLYPHS.latin;
 
-  // register self-hosted fonts declared with `src`
-  FONTS.forEach(f => {
-    if (!f.src) return;
-    const ff = new FontFace(f.family, `url(${f.src})`, { weight: "1 1000", stretch: "50% 200%" });
-    ff.load().then(x => { document.fonts.add(x); if (FONTS[state.i] === f) render(true); }).catch(() => toast(`Could not load ${f.src}`));
-  });
+  /* ── glyph files (Fontasy JSON) → real fonts via opentype.js ──
+     Paths are SVG path data in font units, y up, baseline at 0.
+     Supported commands: M L H V C S Q T Z (absolute and relative). */
+  function svgToPath(d) {
+    const p = new opentype.Path();
+    const tok = (d || "").match(/[MLHVCSQTZmlhvcsqtz]|-?\d*\.?\d+(?:e[-+]?\d+)?/g) || [];
+    let i = 0, cmd = "", x = 0, y = 0, sx = 0, sy = 0, lcx = 0, lcy = 0, lqx = 0, lqy = 0, prev = "";
+    const num = () => parseFloat(tok[i++]);
+    const isCmd = s => /[A-Za-z]/.test(s);
+    while (i < tok.length) {
+      if (isCmd(tok[i])) cmd = tok[i++];
+      const rel = cmd === cmd.toLowerCase(), C = cmd.toUpperCase();
+      const ox = rel ? x : 0, oy = rel ? y : 0;
+      if (C === "Z") { p.close(); x = sx; y = sy; prev = "Z"; continue; }
+      if (i >= tok.length || isCmd(tok[i])) continue;
+      if (C === "M") { x = ox + num(); y = oy + num(); sx = x; sy = y; p.moveTo(x, y); cmd = rel ? "l" : "L"; }
+      else if (C === "L") { x = ox + num(); y = oy + num(); p.lineTo(x, y); }
+      else if (C === "H") { x = ox + num(); p.lineTo(x, y); }
+      else if (C === "V") { y = (rel ? y : 0) + num(); p.lineTo(x, y); }
+      else if (C === "C") { const a = ox + num(), b = oy + num(), c = ox + num(), e = oy + num(); x = ox + num(); y = oy + num(); p.curveTo(a, b, c, e, x, y); lcx = c; lcy = e; }
+      else if (C === "S") { const a = /[CS]/.test(prev) ? 2 * x - lcx : x, b = /[CS]/.test(prev) ? 2 * y - lcy : y; const c = ox + num(), e = oy + num(); x = ox + num(); y = oy + num(); p.curveTo(a, b, c, e, x, y); lcx = c; lcy = e; }
+      else if (C === "Q") { const a = ox + num(), b = oy + num(); x = ox + num(); y = oy + num(); p.quadTo(a, b, x, y); lqx = a; lqy = b; }
+      else if (C === "T") { const a = /[QT]/.test(prev) ? 2 * x - lqx : x, b = /[QT]/.test(prev) ? 2 * y - lqy : y; x = ox + num(); y = oy + num(); p.quadTo(a, b, x, y); lqx = a; lqy = b; }
+      else { i++; }
+      prev = C;
+    }
+    return p;
+  }
+  async function loadGlyphFile(f) {
+    const data = await (await fetch(f.glyphs)).json();
+    const upm = data.unitsPerEm || 1000;
+    const glyphs = [new opentype.Glyph({ name: ".notdef", unicode: 0, advanceWidth: Math.round(upm / 2), path: new opentype.Path() })];
+    const entries = Object.entries(data.glyphs || {});
+    if (!data.glyphs[" "]) entries.push([" ", { advanceWidth: Math.round(upm / 4), d: "" }]);
+    for (const [ch, g] of entries) {
+      const cp = ch.codePointAt(0);
+      glyphs.push(new opentype.Glyph({ name: "uni" + cp.toString(16).toUpperCase().padStart(4, "0"), unicode: cp, advanceWidth: Math.round(g.advanceWidth || upm / 2), path: svgToPath(g.d) }));
+    }
+    const font = new opentype.Font({ familyName: f.family, styleName: "Regular", unitsPerEm: upm, ascender: data.ascender || Math.round(upm * 0.8), descender: data.descender || -Math.round(upm * 0.2), glyphs });
+    const face = new FontFace(f.family, font.toArrayBuffer());
+    await face.load(); document.fonts.add(face);
+    const rank = c => /[A-Z]/.test(c) ? 0 : /[a-z]/.test(c) ? 1 : /[0-9]/.test(c) ? 2 : 3;
+    f.glyphSet = entries.map(e => e[0]).filter(c => c.trim()).sort((a, b) => rank(a) - rank(b) || a.codePointAt(0) - b.codePointAt(0));
+    f.metrics = { upm, cap: data.capHeight, x: data.xHeight };
+    if (!f.styles) f.styles = { en: t("fonts.static"), zh: I18N.zh["fonts.static"] };
+  }
+  const loading = FONTS.map(f => {
+    if (f.glyphs && window.opentype) return loadGlyphFile(f).catch(e => console.warn("Glyph file failed:", f.glyphs, e));
+    if (f.src) {
+      const ff = new FontFace(f.family, `url(${f.src})`, { weight: "1 1000", stretch: "50% 200%" });
+      return ff.load().then(x => document.fonts.add(x)).catch(e => console.warn("Font file failed:", f.src, e));
+    }
+    return null;
+  }).filter(Boolean);
 
   function renderList() {
     list.innerHTML = "";
+    $("#famCount").textContent = t("fonts.count", { n: FONTS.length });
     FONTS.forEach((f, i) => {
       const b = document.createElement("button");
       b.className = "fam"; b.type = "button"; b.setAttribute("role", "tab");
@@ -24,82 +73,11 @@
       b.innerHTML = `<span class="fam-name"></span><span class="fam-sample"></span><span class="fam-sub mono"></span>`;
       const nm = $(".fam-name", b); nm.textContent = L(f.name); nm.style.fontFamily = cssFamily(f);
       const smp = $(".fam-sample", b); smp.textContent = f.sample; smp.style.fontFamily = cssFamily(f); smp.style.fontWeight = 600;
-      $(".fam-sub", b).textContent = `${L(f.category)} · ${f.placeholder ? t("fonts.placeholder") : f.uploaded ? t("fonts.local") : f.year}`;
+      $(".fam-sub", b).textContent = `${L(f.category)} · ${f.year}`;
       b.addEventListener("click", () => select(i));
       list.appendChild(b);
     });
-    const drop = document.createElement("button");
-    drop.className = "drop"; drop.type = "button";
-    drop.innerHTML = `<strong></strong><small class="mono">.ttf · .otf · .woff2 · .woff</small><small></small>`;
-    $("strong", drop).textContent = t("fonts.drop");
-    $("small:last-child", drop).textContent = t("fonts.dropSmall");
-    const input = document.createElement("input");
-    input.type = "file"; input.accept = ".ttf,.otf,.woff,.woff2"; input.hidden = true; input.id = "fontFile";
-    drop.addEventListener("click", () => input.click());
-    input.addEventListener("change", () => input.files[0] && addFile(input.files[0]));
-    ["dragenter", "dragover"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add("over"); }));
-    ["dragleave", "drop"].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove("over"); }));
-    drop.addEventListener("drop", e => e.dataTransfer.files[0] && addFile(e.dataTransfer.files[0]));
-    list.appendChild(drop); list.appendChild(input);
   }
-  // dropping a font anywhere on the page works too
-  document.addEventListener("dragover", e => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) e.preventDefault(); });
-  document.addEventListener("drop", e => {
-    if (e.target.closest && e.target.closest(".drop")) return;
-    const f = e.dataTransfer && e.dataTransfer.files[0];
-    if (f && /\.(ttf|otf|woff2?)$/i.test(f.name)) { e.preventDefault(); addFile(f); }
-  });
-
-  /* read variable axes from the fvar table (TTF/OTF only) */
-  function readAxes(buf) {
-    try {
-      const v = new DataView(buf);
-      const sig = v.getUint32(0);
-      if (sig !== 0x00010000 && sig !== 0x4F54544F && sig !== 0x74727565) return [];
-      const n = v.getUint16(4);
-      for (let i = 0; i < n; i++) {
-        const rec = 12 + i * 16;
-        const tag = String.fromCharCode(v.getUint8(rec), v.getUint8(rec + 1), v.getUint8(rec + 2), v.getUint8(rec + 3));
-        if (tag !== "fvar") continue;
-        const off = v.getUint32(rec + 8);
-        const axesOff = v.getUint16(off + 4), count = v.getUint16(off + 8), size = v.getUint16(off + 10);
-        const fx = o => +(v.getInt32(o) / 65536).toFixed(2);
-        const out = [];
-        for (let a = 0; a < count; a++) {
-          const o = off + axesOff + a * size;
-          const tg = String.fromCharCode(v.getUint8(o), v.getUint8(o + 1), v.getUint8(o + 2), v.getUint8(o + 3));
-          out.push({ tag: tg, min: fx(o + 4), value: fx(o + 8), max: fx(o + 12) });
-        }
-        return out;
-      }
-    } catch (e) {}
-    return [];
-  }
-
-  async function addFile(file) {
-    try {
-      const buf = await file.arrayBuffer();
-      const family = `Local Upload ${++uploadCount}`;
-      const ff = new FontFace(family, buf);
-      await ff.load(); document.fonts.add(ff);
-      const base = file.name.replace(/\.(ttf|otf|woff2?)$/i, "");
-      const axes = readAxes(buf);
-      const kb = (file.size / 1024).toFixed(0);
-      const both = (key, vars) => ({ en: tIn("en", key, vars), zh: tIn("zh", key, vars) });
-      FONTS.push({
-        id: "up" + uploadCount, name: base, family, uploaded: true, year: "2026",
-        category: both("fonts.yourFont"), styles: axes.length ? both("fonts.axesN", { n: axes.length }) : both("fonts.static"),
-        script: "latin", sample: "Aa", hero: "Ag", axes,
-        note: both("fonts.upNote", { f: file.name, kb }),
-        tester: "Glyphs dream in vectors",
-        prompt: both("fonts.upPrompt"),
-        process: [[{ en: "Add to the site", zh: "加入网站" }, both("fonts.upStep")]]
-      });
-      select(FONTS.length - 1);
-      toast(t("fonts.loaded", { f: file.name }));
-    } catch (e) { toast(t("fonts.badFile")); }
-  }
-  function tIn(lang, key, vars) { let s = I18N[lang][key] || key; if (vars) for (const k in vars) s = s.replace("{" + k + "}", vars[k]); return s; }
 
   const vs = f => f.axes.length ? f.axes.map(a => `"${a.tag}" ${state.axes[a.tag]}`).join(", ") : "normal";
   function applyFont(el, f) {
@@ -121,32 +99,22 @@
     const f = FONTS[state.i];
     const big = $("#specBig"); big.textContent = f.hero; applyFont(big, f);
     const badge = $("#specBadge"); badge.innerHTML = "";
-    const pill = (txt, cls) => { const s = document.createElement("span"); s.className = "pill " + (cls || ""); s.textContent = txt; badge.appendChild(s); };
-    if (f.placeholder) { pill(t("fonts.placeholder"), "warn"); pill(`${t("fonts.standIn")}: ${f.standIn}`); }
-    else if (f.uploaded) pill(t("fonts.local"), "warn");
-    else pill(f.year);
+    if (f.placeholder) { const s = document.createElement("span"); s.className = "pill warn"; s.textContent = t("fonts.placeholder"); badge.appendChild(s); }
     const name = $("#specName"); name.innerHTML = ""; name.append(L(f.name));
     const sm = document.createElement("small"); sm.textContent = L(f.category); name.append(sm);
     name.style.fontFamily = cssFamily(f); name.style.fontVariationSettings = vs(f);
-    $("#specNote").textContent = L(f.note);
-    const axesTxt = f.axes.length ? f.axes.map(a => `${a.tag} ${a.min}–${a.max}`).join(" · ") : t("fonts.none");
-    const nGlyph = (GLYPHS[f.script] || GLYPHS.latin).length;
+    const rows = [[t("fonts.k.styles"), L(f.styles) || t("fonts.static")], [t("fonts.k.year"), f.year]];
+    rows.push(f.axes.length ? [t("fonts.k.axes"), f.axes.map(a => `${a.tag} ${a.min}–${a.max}`).join(" · ")] : [t("fonts.k.axes"), t("fonts.none")]);
+    rows.push([t("fonts.k.glyphs"), String(glyphSet(f).length)]);
+    if (f.metrics) rows.push([t("fonts.k.metrics"), `UPM ${f.metrics.upm} · cap ${f.metrics.cap ?? "–"} · x ${f.metrics.x ?? "–"}`]);
     const meta = $("#specMeta"); meta.innerHTML = "";
-    [[t("fonts.k.category"), L(f.category)], [t("fonts.k.styles"), L(f.styles)], [t("fonts.k.axes"), axesTxt], [t("fonts.k.year"), f.year],
-     [t("fonts.k.script"), f.script === "cjk" ? t("fonts.cjkLatin") : t("fonts.latin")], [t("fonts.k.shown"), t("fonts.glyphs", { n: nGlyph })]]
-      .forEach(([k, v]) => { const d = document.createElement("div"); const dt = document.createElement("dt"); const dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; d.append(dt, dd); meta.appendChild(d); });
+    rows.forEach(([k, v]) => { const d = document.createElement("div"); const dt = document.createElement("dt"); const dd = document.createElement("dd"); dt.textContent = k; dd.textContent = v; d.append(dt, dd); meta.appendChild(d); });
 
     if (full) buildControls(f);
     applyFont($("#tester"), f); $("#tester").style.fontSize = state.size + "px";
     if (full) buildWaterfall(f); else $$("#waterfall span:last-child").forEach(s => applyFont(s, f));
     if (full) buildGlyphs(f); else $$("#glyphGrid button").forEach(b => applyFont(b, f));
     drawInspector();
-    if (full) {
-      const p = L(f.prompt);
-      if (f.uploaded) $("#promptText").textContent = p; else $("#promptText").innerHTML = p;
-      $("#processList").innerHTML = "";
-      f.process.forEach(([a, b]) => { const li = document.createElement("li"); li.innerHTML = "<div><b></b><span></span></div>"; $("b", li).textContent = L(a); $("span", li).textContent = L(b); $("#processList").appendChild(li); });
-    }
   }
 
   function buildControls(f) {
@@ -172,7 +140,7 @@
       box.appendChild(l);
     }
     const chips = $("#presetChips"); chips.innerHTML = "";
-    L((PRESETS[f.script] || PRESETS.latin)).forEach(([n, txt]) => {
+    (PRESETS[f.script] || PRESETS.latin).forEach(([n, txt]) => {
       const c = document.createElement("button"); c.className = "chip"; c.type = "button"; c.textContent = n;
       c.addEventListener("click", () => { $("#tester").textContent = txt; });
       chips.appendChild(c);
@@ -180,7 +148,7 @@
   }
   function buildWaterfall(f) {
     const wf = $("#waterfall"); wf.innerHTML = "";
-    const txt = L(WATERFALL[f.script] || WATERFALL.latin);
+    const txt = WATERFALL[f.script] || WATERFALL.latin;
     [12, 16, 24, 36, 56].forEach(sz => {
       const d = document.createElement("div");
       d.innerHTML = `<span class="mono">${sz}px</span><span></span>`;
@@ -190,7 +158,7 @@
   }
   function buildGlyphs(f) {
     const g = $("#glyphGrid"); g.innerHTML = "";
-    const set = GLYPHS[f.script] || GLYPHS.latin;
+    const set = glyphSet(f);
     state.glyph = state.glyph || set[0];
     set.forEach(ch => {
       const b = document.createElement("button"); b.type = "button"; b.textContent = ch; b.title = hex(ch);
@@ -206,7 +174,7 @@
   /* glyph inspector: the glyph at large size with measured metric lines */
   function drawInspector() {
     const cv = $("#inspector"); const f = FONTS[state.i];
-    const ch = state.glyph || (GLYPHS[f.script] || GLYPHS.latin)[0];
+    const ch = state.glyph || glyphSet(f)[0];
     const r = cv.getBoundingClientRect(); if (!r.width) return;
     const d = Math.min(devicePixelRatio || 1, 2);
     cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
@@ -258,11 +226,10 @@
     $$("[data-panel]").forEach(p => p.hidden = p.dataset.panel !== tb.dataset.tab);
     if (tb.dataset.tab === "glyphs") requestAnimationFrame(drawInspector);
   }));
-  $("#copyPrompt").addEventListener("click", () => copyText($("#promptText").textContent, $("#promptText")));
   addEventListener("resize", () => drawInspector());
   document.addEventListener("langchange", () => { renderList(); render(true); });
 
   select(0);
-  fontsReady.then(() => render(false));
+  Promise.allSettled(loading).then(() => fontsReady).then(() => render(true));
   if (document.fonts.addEventListener) document.fonts.addEventListener("loadingdone", () => drawInspector());
 })();

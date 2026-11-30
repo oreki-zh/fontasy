@@ -1,27 +1,15 @@
 # Fontasy
 
-A type design portfolio: a home page with an ink-lens shader, a fonts page with specimens, and a playground of type experiments. English and Chinese, switchable from the top bar.
+A type design portfolio. Typefaces and type experiments, shown as specimens.
 
-Plain HTML, CSS and JS. No build step. Three.js r128 and GSAP 3.12.5 load from cdnjs; fonts come from Google Fonts.
+**Pages:** [Home](index.html) · [Fonts](fonts.html) · [Playground](playground.html) — English and 中文, switchable in the top bar.
 
-## Pages
+- **Home:** a WebGL hero where the cursor refracts the letters like a liquid lens.
+- **Fonts:** specimens, a type tester with variable-axis sliders, a waterfall and a glyph inspector.
+- **Playground:** letters assembled from falling tetrominoes, letters made of 7,000 particles, and a weight field that follows the cursor.
 
-| File | What it is |
-| --- | --- |
-| `index.html` | Home. The word and its metric lines are drawn into a WebGL texture; a fluid trail from the cursor refracts it and splits R, G and B. |
-| `fonts.html` | Font list, specimen, variable-axis tester, waterfall, glyph grid with a metrics inspector, and a prompt & process tab. Drop any .ttf / .otf / .woff2 onto the page to test it (variable axes are read from the file). |
-| `playground.html` | Block Type (letters built from falling tetrominoes), Glyph Dust (Three.js point cloud), Weight Field (variable font axes follow the cursor). |
+The typefaces are designed with AI models from a shared guide ([`.claude/skills/typeface-glyph-design`](.claude/skills/typeface-glyph-design/SKILL.md)) and saved as glyph JSON files that the site compiles into fonts in the browser. The current four families are placeholders.
 
-## Editing
+Static HTML, CSS and JS; no build step. Run locally with `python3 -m http.server`.
 
-- **Copy, both languages:** `assets/i18n.js`
-- **Your fonts:** put files in `fonts/`, then add entries to `assets/fonts-data.js` with `src: "fonts/YourFont.woff2"`. Text fields take `{ en, zh }`.
-- **Styles:** `assets/site.css`
-
-## Run locally
-
-Any static server works, for example `python3 -m http.server` in this folder, then open http://localhost:8000.
-
-## Publish on GitHub Pages
-
-Settings → Pages → Deploy from a branch → `main` / root.
+For contributors and AI agents: see [AGENTS.md](AGENTS.md).

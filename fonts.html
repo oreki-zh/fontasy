@@ -29,9 +29,8 @@
 <main id="fonts" class="section page-top">
   <div class="wrap">
     <header class="sec-head">
-      <span class="sec-idx mono" data-i18n="fonts.idx">Specimens</span>
-      <h1 class="sec-title" data-scrub data-i18n="fonts.title">Typefaces</h1>
-      <p class="sec-sub" data-i18n-html="fonts.sub"></p>
+      <span class="sec-idx mono" id="famCount"></span>
+      <h1 class="sec-title" data-scrub data-i18n="fonts.title">Fonts</h1>
     </header>
 
     <div class="fonts-layout">
@@ -44,19 +43,17 @@
           </div>
           <div class="spec-meta">
             <h2 id="specName" class="spec-name">—</h2>
-            <p id="specNote"></p>
             <dl class="meta-grid mono" id="specMeta"></dl>
           </div>
         </div>
         <div class="tabs mono" role="tablist" aria-label="Specimen views">
-          <button class="tab" role="tab" aria-selected="true" data-tab="tester" id="tab-tester" data-i18n="fonts.tab.tester">Type tester</button>
+          <button class="tab" role="tab" aria-selected="true" data-tab="tester" id="tab-tester" data-i18n="fonts.tab.tester">Tester</button>
           <button class="tab" role="tab" aria-selected="false" data-tab="glyphs" id="tab-glyphs" data-i18n="fonts.tab.glyphs">Glyphs</button>
-          <button class="tab" role="tab" aria-selected="false" data-tab="prompt" id="tab-prompt" data-i18n="fonts.tab.prompt">Prompt &amp; process</button>
         </div>
 
         <div class="panel" data-panel="tester" role="tabpanel" aria-labelledby="tab-tester">
           <div class="controls mono" id="axisControls"></div>
-          <div class="chips mono" id="presetChips" style="margin-bottom:14px"></div>
+          <div class="chips" id="presetChips" style="margin-bottom:14px"></div>
           <div class="tester" id="tester" contenteditable="true" spellcheck="false" role="textbox" aria-label="Type tester"></div>
           <div class="waterfall" id="waterfall"></div>
         </div>
@@ -70,23 +67,7 @@
             </div>
           </div>
         </div>
-
-        <div class="panel" data-panel="prompt" role="tabpanel" aria-labelledby="tab-prompt" hidden>
-          <div class="prompt-wrap">
-            <div class="prompt-card">
-              <header class="mono"><span data-i18n="fonts.promptHead">Sample prompt</span><button class="btn ghost" id="copyPrompt" type="button" data-i18n="fonts.copy">Copy</button></header>
-              <pre id="promptText"></pre>
-            </div>
-            <ol class="process" id="processList"></ol>
-          </div>
-        </div>
       </div>
-    </div>
-
-    <div class="howto">
-      <div><span class="mono" style="color:var(--ultra)" data-i18n="fonts.how1.k"></span><b data-i18n="fonts.how1.b"></b><p data-i18n="fonts.how1.p"></p></div>
-      <div><span class="mono" style="color:var(--ultra)" data-i18n="fonts.how2.k"></span><b data-i18n-html="fonts.how2.b"></b><p data-i18n-html="fonts.how2.p"></p></div>
-      <div><span class="mono" style="color:var(--ultra)" data-i18n="fonts.how3.k"></span><b data-i18n="fonts.how3.b"></b><p data-i18n-html="fonts.how3.p"></p></div>
     </div>
   </div>
 </main>
@@ -103,6 +84,7 @@
 <script src="assets/common.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/opentype.js/1.3.4/opentype.min.js"></script>
 <script src="assets/fonts-data.js"></script>
 <script src="assets/fonts.js"></script>
 </body>

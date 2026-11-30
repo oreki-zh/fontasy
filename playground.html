@@ -29,15 +29,14 @@
 <main id="playground" class="section page-top">
   <div class="wrap">
     <header class="sec-head">
-      <span class="sec-idx mono" data-i18n="play.idx">Experiments</span>
+      <span class="sec-idx mono">03</span>
       <h1 class="sec-title" data-scrub data-i18n="play.title">Playground</h1>
-      <p class="sec-sub" data-i18n="play.sub"></p>
     </header>
 
     <div class="fx-tabs" role="tablist" aria-label="Effects">
-      <button class="fx-tab" role="tab" aria-selected="true" data-fx="tetris"><b data-i18n="fx.tetris">Block Type</b><span class="mono" data-i18n="fx.tetris.s"></span></button>
-      <button class="fx-tab" role="tab" aria-selected="false" data-fx="particles"><b data-i18n="fx.dust">Glyph Dust</b><span class="mono" data-i18n="fx.dust.s"></span></button>
-      <button class="fx-tab" role="tab" aria-selected="false" data-fx="field"><b data-i18n="fx.field">Weight Field</b><span class="mono" data-i18n="fx.field.s"></span></button>
+      <button class="fx-tab" role="tab" aria-selected="true" data-fx="tetris"><b data-i18n="fx.tetris">Block Type</b></button>
+      <button class="fx-tab" role="tab" aria-selected="false" data-fx="particles"><b data-i18n="fx.dust">Glyph Dust</b></button>
+      <button class="fx-tab" role="tab" aria-selected="false" data-fx="field"><b data-i18n="fx.field">Weight Field</b></button>
     </div>
 
     <div class="stage" data-fxstage="tetris">
@@ -71,7 +70,7 @@
     <div class="stage" data-fxstage="particles" hidden>
       <div class="stage-canvas" id="dustHost">
         <canvas id="dustCanvas" aria-label="Letters formed from particles"></canvas>
-        <div class="hud mono"><dl><div><dt data-i18n="hud.points">Points</dt><dd id="dCount">0</dd></div><div><dt data-i18n="hud.glyph">Glyph</dt><dd id="dWord"></dd></div></dl><span data-i18n="hud.scatter">Click to scatter</span></div>
+        <div class="hud mono"><dl><div><dt data-i18n="hud.points">Points</dt><dd id="dCount">0</dd></div><div><dt data-i18n="hud.glyph">Glyph</dt><dd id="dWord"></dd></div></dl></div>
       </div>
       <div class="stage-bar mono">
         <div class="grp">
@@ -89,7 +88,7 @@
     <div class="stage" data-fxstage="field" hidden>
       <div class="stage-canvas vf-stage" id="vfHost">
         <div class="vf-text" id="vfText"></div>
-        <div class="vf-guide mono"><span id="vfRead"></span><span data-i18n="field.guide"></span></div>
+        <div class="vf-guide mono"><span id="vfRead"></span></div>
       </div>
       <div class="stage-bar mono">
         <div class="grp">
@@ -101,12 +100,6 @@
           <label class="toggle"><input type="checkbox" id="vfInvert"> <span data-i18n="ctl.invert">Invert</span></label>
         </div>
       </div>
-    </div>
-
-    <div class="fx-note">
-      <div><span class="mono" style="color:var(--ultra)" data-i18n="fx.tetris"></span><b data-i18n="note.tetris.b"></b><p data-i18n="note.tetris.p"></p></div>
-      <div><span class="mono" style="color:var(--ultra)" data-i18n="fx.dust"></span><b data-i18n="note.dust.b"></b><p data-i18n="note.dust.p"></p></div>
-      <div><span class="mono" style="color:var(--ultra)" data-i18n="fx.field"></span><b data-i18n="note.field.b"></b><p data-i18n="note.field.p"></p></div>
     </div>
   </div>
 </main>

@@ -49,7 +49,7 @@ const Tetris = (function () {
     for (let r = 0; r < rows; r++) for (let q = 0; q < cols; q++) {
       let sum = 0;
       for (let yy = 0; yy < S; yy++) for (let xx = 0; xx < S; xx++) sum += d[((r * S + yy) * c.width + q * S + xx) * 4 + 3];
-      grid[r * cols + q] = sum / (S * S * 255) > 0.5 ? 1 : 0;
+      grid[r * cols + q] = sum / (S * S * 255) > (cjk ? 0.3 : 0.5) ? 1 : 0;
     }
     return grid;
   }

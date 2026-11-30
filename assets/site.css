@@ -296,3 +296,13 @@ html[lang="zh-CN"] .about h2 em{font-family:var(--f-cjk);font-style:normal}
 html[lang="zh-CN"] .mono{letter-spacing:.06em}
 html[lang="zh-CN"] .lede em{font-family:var(--f-cjk);font-style:normal;color:var(--ultra)}
 .strip-track em{font-style:normal}
+
+/* ───────── showcase trims ───────── */
+.hero-index{display:flex;flex-wrap:wrap;gap:6px 26px;align-items:baseline;pointer-events:auto;font-size:clamp(18px,2vw,26px);line-height:1.2}
+.hero-index a{text-decoration:none;color:var(--ink);transition:color .2s}
+.hero-index a:hover{color:var(--ultra)}
+.room-foot h3{margin:0}
+.room-foot .arrow{font-family:var(--f-display);font-size:28px;line-height:1;transition:transform .25s}
+.room:hover .room-foot .arrow{transform:translateX(6px)}
+footer .addr{user-select:all}
+.fx-tab{min-width:0;padding:12px 18px}

@@ -179,7 +179,7 @@
     const s = `${hit ? hit.ch : "·"}|${ex}|${ey}|${auto}|${LANG}`;
     if (s === lastRead) return; lastRead = s;
     roGlyph.innerHTML = "";
-    const b = document.createElement("b"); b.textContent = hit ? hit.ch : "·"; roGlyph.append(b, hit ? hex(hit.ch) : t("hero.between"));
+    const b = document.createElement("b"); b.textContent = hit ? hit.ch : "·"; roGlyph.append(b, hit ? hex(hit.ch) : "—");
     roPos.textContent = `x ${ex} em · y ${ey} em`;
     roSrc.textContent = auto ? t("hero.auto") : t("hero.cursor");
   }

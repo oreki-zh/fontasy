@@ -1,5 +1,9 @@
-Put your own font files here (woff2 recommended), then add an entry to FONTS in index.html:
-  { id: "mine", name: "My Font", cn: "我的字体", family: "My Font", src: "fonts/MyFont.woff2",
-    category: "Display sans", year: "2026", styles: "Variable", script: "latin",
-    sample: "Aa", hero: "Ag", axes: [{ tag: "wght", label: "Weight", min: 100, max: 900, value: 600 }],
-    note: "...", tester: "...", prompt: "...", process: [["Brief", "..."]] }
+Font files for fonts.html.
+
+- AI-designed fonts: <id>.json in the fontasy-glyphs/1 format
+  (see .claude/skills/typeface-glyph-design/SKILL.md), checked with
+  python3 tools/check_font.py fonts/<id>.json
+- Finished fonts: .woff2 / .otf files
+
+Register each one in assets/fonts-data.js (glyphs: "fonts/<id>.json" or src: "fonts/<file>").
+Proof sheets (*.proof.svg) written by the checker are for review and can be committed or ignored.
