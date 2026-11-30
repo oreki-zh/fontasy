@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Playground · Fontasy</title>
+<meta name="description" content="Type experiments by Fontasy.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&family=Noto+Serif+SC:wght@200..900&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body data-title-en="Playground · Fontasy" data-title-zh="特效 · Fontasy">
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="logo" href="index.html"><b>Fontasy</b><span class="mono" data-i18n="meta.tagline">Type design</span></a>
+    <div class="topbar-right">
+      <nav class="nav mono" aria-label="Pages">
+        <a href="index.html" data-i18n="nav.home">Home</a>
+        <a href="fonts.html" data-i18n="nav.fonts">Fonts</a>
+        <a href="playground.html" class="on" aria-current="page" data-i18n="nav.playground">Playground</a>
+      </nav>
+      <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="zh" aria-pressed="false">中</button></div>
+    </div>
+  </div>
+</header>
+
+<main id="playground" class="section page-top">
+  <div class="wrap">
+    <header class="sec-head">
+      <span class="sec-idx mono" data-i18n="play.idx">Experiments</span>
+      <h1 class="sec-title" data-scrub data-i18n="play.title">Playground</h1>
+      <p class="sec-sub" data-i18n="play.sub"></p>
+    </header>
+
+    <div class="fx-tabs" role="tablist" aria-label="Effects">
+      <button class="fx-tab" role="tab" aria-selected="true" data-fx="tetris"><b data-i18n="fx.tetris">Block Type</b><span class="mono" data-i18n="fx.tetris.s"></span></button>
+      <button class="fx-tab" role="tab" aria-selected="false" data-fx="particles"><b data-i18n="fx.dust">Glyph Dust</b><span class="mono" data-i18n="fx.dust.s"></span></button>
+      <button class="fx-tab" role="tab" aria-selected="false" data-fx="field"><b data-i18n="fx.field">Weight Field</b><span class="mono" data-i18n="fx.field.s"></span></button>
+    </div>
+
+    <div class="stage" data-fxstage="tetris">
+      <div class="stage-canvas" id="tetrisHost">
+        <canvas id="tetrisCanvas" aria-label="Letters assembled from falling blocks"></canvas>
+        <div class="hud mono">
+          <dl>
+            <div><dt data-i18n="hud.pieces">Pieces</dt><dd id="tPieces">0 / 0</dd></div>
+            <div><dt data-i18n="hud.lines">Lines</dt><dd id="tLines">0</dd></div>
+            <div><dt data-i18n="hud.cells">Cells</dt><dd id="tCells">0</dd></div>
+            <div><dt data-i18n="hud.time">Time</dt><dd id="tTime">0.00s</dd></div>
+          </dl>
+          <div class="next"><span data-i18n="hud.next">Next</span><canvas id="tNext" width="192" height="64"></canvas></div>
+        </div>
+        <div class="legend mono" id="tLegend"></div>
+      </div>
+      <div class="stage-bar mono">
+        <div class="grp">
+          <input type="text" id="tInput" maxlength="10" value="" aria-label="Word">
+          <button class="btn" id="tBuild" type="button" data-i18n="ctl.build">Build</button>
+          <div class="chips" id="tChips"></div>
+        </div>
+        <div class="grp">
+          <div class="ctl"><label for="tSpeed"><span data-i18n="ctl.speed">Speed</span> <output id="tSpeedOut">1.0×</output></label><input type="range" id="tSpeed" min="0.4" max="3" step="0.1" value="1"></div>
+          <label class="toggle"><input type="checkbox" id="tStep" checked> <span data-i18n="ctl.steps">Grid steps</span></label>
+          <label class="toggle"><input type="checkbox" id="tLoop" checked> <span data-i18n="ctl.loop">Loop</span></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage" data-fxstage="particles" hidden>
+      <div class="stage-canvas" id="dustHost">
+        <canvas id="dustCanvas" aria-label="Letters formed from particles"></canvas>
+        <div class="hud mono"><dl><div><dt data-i18n="hud.points">Points</dt><dd id="dCount">0</dd></div><div><dt data-i18n="hud.glyph">Glyph</dt><dd id="dWord"></dd></div></dl><span data-i18n="hud.scatter">Click to scatter</span></div>
+      </div>
+      <div class="stage-bar mono">
+        <div class="grp">
+          <input type="text" id="dInput" maxlength="10" value="" aria-label="Word">
+          <button class="btn" id="dForm" type="button" data-i18n="ctl.form">Form</button>
+          <div class="chips" id="dChips"></div>
+        </div>
+        <div class="grp">
+          <div class="ctl"><label for="dFlow"><span data-i18n="ctl.turb">Turbulence</span> <output id="dFlowOut">0.35</output></label><input type="range" id="dFlow" min="0" max="1" step="0.05" value="0.35"></div>
+          <label class="toggle"><input type="checkbox" id="dLoop" checked> <span data-i18n="ctl.cycle">Cycle</span></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage" data-fxstage="field" hidden>
+      <div class="stage-canvas vf-stage" id="vfHost">
+        <div class="vf-text" id="vfText"></div>
+        <div class="vf-guide mono"><span id="vfRead"></span><span data-i18n="field.guide"></span></div>
+      </div>
+      <div class="stage-bar mono">
+        <div class="grp">
+          <input type="text" id="vfInput" maxlength="28" value="" aria-label="Text">
+          <div class="chips" id="vfChips"></div>
+        </div>
+        <div class="grp">
+          <div class="ctl"><label for="vfRadius"><span data-i18n="ctl.radius">Radius</span> <output id="vfRadiusOut">260px</output></label><input type="range" id="vfRadius" min="80" max="520" step="10" value="260"></div>
+          <label class="toggle"><input type="checkbox" id="vfInvert"> <span data-i18n="ctl.invert">Invert</span></label>
+        </div>
+      </div>
+    </div>
+
+    <div class="fx-note">
+      <div><span class="mono" style="color:var(--ultra)" data-i18n="fx.tetris"></span><b data-i18n="note.tetris.b"></b><p data-i18n="note.tetris.p"></p></div>
+      <div><span class="mono" style="color:var(--ultra)" data-i18n="fx.dust"></span><b data-i18n="note.dust.b"></b><p data-i18n="note.dust.p"></p></div>
+      <div><span class="mono" style="color:var(--ultra)" data-i18n="fx.field"></span><b data-i18n="note.field.b"></b><p data-i18n="note.field.p"></p></div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap mono">
+    <span>© 2026 Fontasy</span>
+    <span data-i18n="foot.set"></span>
+  </div>
+</footer>
+<div class="toast mono" id="toast" role="status"></div>
+
+<script src="assets/i18n.js"></script>
+<script src="assets/common.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="assets/playground.js"></script>
+</body>
+</html>

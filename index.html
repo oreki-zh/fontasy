@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fontasy</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Fontasy, a type design portfolio.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=Noto+Serif+SC:wght@200..900&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body data-title-en="Fontasy" data-title-zh="Fontasy 字体幻想">
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="logo" href="index.html"><b>Fontasy</b><span class="mono" data-i18n="meta.tagline">Type design</span></a>
+    <div class="topbar-right">
+      <nav class="nav mono" aria-label="Pages">
+        <a href="index.html" class="on" aria-current="page" data-i18n="nav.home">Home</a>
+        <a href="fonts.html" data-i18n="nav.fonts">Fonts</a>
+        <a href="playground.html" data-i18n="nav.playground">Playground</a>
+      </nav>
+      <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="zh" aria-pressed="false">中</button></div>
+    </div>
+  </div>
+</header>
+
+<section id="home" class="hero" aria-label="Fontasy">
+  <h1 class="sr-only">Fontasy</h1>
+  <canvas id="heroCanvas" aria-hidden="true"></canvas>
+  <div class="fallback" aria-hidden="true">Fontasy</div>
+  <div class="hero-ui">
+    <div class="wrap hero-row mono">
+      <span class="tag" data-i18n-html="hero.tag">Specimen <b>No. 001</b></span>
+      <span class="tag hide-sm" data-i18n="hero.hint">Move your cursor over the letters</span>
+      <span class="tag" id="heroFontLabel">Bricolage Grotesque 800</span>
+    </div>
+    <div class="wrap hero-bottom">
+      <div>
+        <p class="lede" data-i18n-html="hero.lede">I design typefaces.</p>
+      </div>
+      <div class="readout mono" id="readout" aria-live="off">
+        <span class="glyph" id="roGlyph"><b>F</b>U+0046</span>
+        <span id="roPos">x 0.00 em · y 0.00 em</span>
+        <span class="src" id="roSrc"></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="strip mono" aria-hidden="true">
+  <div class="strip-track">
+    <span><b data-i18n="name.halde">Halde Grotesk</b><i></i><em data-i18n="strip.halde"></em><i></i><b data-i18n="name.morrow">Morrow Text</b><i></i><em data-i18n="strip.morrow"></em><i></i><b data-i18n="name.lumen">Lumen Mono</b><i></i><em data-i18n="strip.lumen"></em><i></i><b data-i18n="name.moxian">Moxian Song</b><i></i><em data-i18n="strip.moxian"></em><i></i></span>
+    <span><b data-i18n="name.halde">Halde Grotesk</b><i></i><em data-i18n="strip.halde"></em><i></i><b data-i18n="name.morrow">Morrow Text</b><i></i><em data-i18n="strip.morrow"></em><i></i><b data-i18n="name.lumen">Lumen Mono</b><i></i><em data-i18n="strip.lumen"></em><i></i><b data-i18n="name.moxian">Moxian Song</b><i></i><em data-i18n="strip.moxian"></em><i></i></span>
+  </div>
+</div>
+
+<section class="section tight" aria-labelledby="roomsTitle">
+  <div class="wrap">
+    <header class="sec-head">
+      <span class="sec-idx mono" data-i18n="rooms.idx">Inside</span>
+      <h2 class="sec-title" id="roomsTitle" data-scrub data-i18n="rooms.title" style="font-size:clamp(44px,7vw,104px)">Two rooms</h2>
+      <p class="sec-sub" data-i18n="rooms.sub"></p>
+    </header>
+    <div class="rooms">
+      <a class="room" href="fonts.html">
+        <div class="room-head mono"><span data-i18n="room.fonts.tag">Page 02</span><span data-i18n="room.fonts.count">4 families</span></div>
+        <div class="room-art" aria-hidden="true"><span class="g1">A</span><span class="g2">g</span><span class="g3">永</span></div>
+        <div class="room-foot">
+          <div><h3 data-i18n="room.fonts.h">Typefaces</h3><p data-i18n="room.fonts.p"></p></div>
+          <span class="btn go" data-i18n="room.fonts.go">See the fonts →</span>
+        </div>
+      </a>
+      <a class="room dark" href="playground.html">
+        <div class="room-head mono"><span data-i18n="room.play.tag">Page 03</span><span data-i18n="room.play.count">3 experiments</span></div>
+        <div class="room-art blocks" aria-hidden="true"><canvas id="roomBlocks"></canvas></div>
+        <div class="room-foot">
+          <div><h3 data-i18n="room.play.h">Playground</h3><p data-i18n="room.play.p"></p></div>
+          <span class="btn go" style="background:var(--stage-fg);color:var(--stage)" data-i18n="room.play.go">Try them →</span>
+        </div>
+      </a>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="about" aria-label="About">
+  <div class="wrap about">
+    <span class="sec-idx mono" data-i18n="about.idx">About</span>
+    <h2 data-i18n-html="about.h"></h2>
+    <div>
+      <p data-i18n="about.p1"></p>
+      <p data-i18n="about.p2"></p>
+      <div class="contact mono">
+        <span class="addr" id="mailAddr">hello@yourname.com</span>
+        <button class="btn" type="button" id="copyMail" data-i18n="about.copy">Copy email</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap mono">
+    <span>© 2026 Fontasy</span>
+    <span data-i18n="foot.set"></span>
+  </div>
+</footer>
+<div class="toast mono" id="toast" role="status"></div>
+
+<script src="assets/i18n.js"></script>
+<script src="assets/common.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="assets/home.js"></script>
+</body>
+</html>

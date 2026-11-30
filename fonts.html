@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fonts · Fontasy</title>
+<meta name="description" content="Typefaces by Fontasy: specimens, glyphs and the prompts behind them.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,200..800&family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&family=Martian+Mono:wdth,wght@75..112.5,100..800&family=Newsreader:ital,opsz,wght@0,6..72,200..800;1,6..72,200..800&family=Noto+Serif+SC:wght@200..900&display=swap">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body data-title-en="Fonts · Fontasy" data-title-zh="字体 · Fontasy">
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="logo" href="index.html"><b>Fontasy</b><span class="mono" data-i18n="meta.tagline">Type design</span></a>
+    <div class="topbar-right">
+      <nav class="nav mono" aria-label="Pages">
+        <a href="index.html" data-i18n="nav.home">Home</a>
+        <a href="fonts.html" class="on" aria-current="page" data-i18n="nav.fonts">Fonts</a>
+        <a href="playground.html" data-i18n="nav.playground">Playground</a>
+      </nav>
+      <div class="lang" role="group" aria-label="Language"><button type="button" data-lang="en" aria-pressed="true">EN</button><button type="button" data-lang="zh" aria-pressed="false">中</button></div>
+    </div>
+  </div>
+</header>
+
+<main id="fonts" class="section page-top">
+  <div class="wrap">
+    <header class="sec-head">
+      <span class="sec-idx mono" data-i18n="fonts.idx">Specimens</span>
+      <h1 class="sec-title" data-scrub data-i18n="fonts.title">Typefaces</h1>
+      <p class="sec-sub" data-i18n-html="fonts.sub"></p>
+    </header>
+
+    <div class="fonts-layout">
+      <div class="family-list" id="familyList" role="tablist" aria-label="Font families"></div>
+      <div class="specimen">
+        <div class="spec-top">
+          <div class="spec-hero">
+            <div class="badge mono" id="specBadge"></div>
+            <div class="big" id="specBig">Ag</div>
+          </div>
+          <div class="spec-meta">
+            <h2 id="specName" class="spec-name">—</h2>
+            <p id="specNote"></p>
+            <dl class="meta-grid mono" id="specMeta"></dl>
+          </div>
+        </div>
+        <div class="tabs mono" role="tablist" aria-label="Specimen views">
+          <button class="tab" role="tab" aria-selected="true" data-tab="tester" id="tab-tester" data-i18n="fonts.tab.tester">Type tester</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="glyphs" id="tab-glyphs" data-i18n="fonts.tab.glyphs">Glyphs</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="prompt" id="tab-prompt" data-i18n="fonts.tab.prompt">Prompt &amp; process</button>
+        </div>
+
+        <div class="panel" data-panel="tester" role="tabpanel" aria-labelledby="tab-tester">
+          <div class="controls mono" id="axisControls"></div>
+          <div class="chips mono" id="presetChips" style="margin-bottom:14px"></div>
+          <div class="tester" id="tester" contenteditable="true" spellcheck="false" role="textbox" aria-label="Type tester"></div>
+          <div class="waterfall" id="waterfall"></div>
+        </div>
+
+        <div class="panel" data-panel="glyphs" role="tabpanel" aria-labelledby="tab-glyphs" hidden>
+          <div class="glyph-wrap">
+            <div class="glyph-grid" id="glyphGrid"></div>
+            <div class="inspector">
+              <canvas id="inspector" aria-label="Glyph inspector"></canvas>
+              <div class="ins-foot mono"><span id="insChar">A</span><span id="insCode">U+0041</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel" data-panel="prompt" role="tabpanel" aria-labelledby="tab-prompt" hidden>
+          <div class="prompt-wrap">
+            <div class="prompt-card">
+              <header class="mono"><span data-i18n="fonts.promptHead">Sample prompt</span><button class="btn ghost" id="copyPrompt" type="button" data-i18n="fonts.copy">Copy</button></header>
+              <pre id="promptText"></pre>
+            </div>
+            <ol class="process" id="processList"></ol>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="howto">
+      <div><span class="mono" style="color:var(--ultra)" data-i18n="fonts.how1.k"></span><b data-i18n="fonts.how1.b"></b><p data-i18n="fonts.how1.p"></p></div>
+      <div><span class="mono" style="color:var(--ultra)" data-i18n="fonts.how2.k"></span><b data-i18n-html="fonts.how2.b"></b><p data-i18n-html="fonts.how2.p"></p></div>
+      <div><span class="mono" style="color:var(--ultra)" data-i18n="fonts.how3.k"></span><b data-i18n="fonts.how3.b"></b><p data-i18n-html="fonts.how3.p"></p></div>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap mono">
+    <span>© 2026 Fontasy</span>
+    <span data-i18n="foot.set"></span>
+  </div>
+</footer>
+<div class="toast mono" id="toast" role="status"></div>
+
+<script src="assets/i18n.js"></script>
+<script src="assets/common.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+<script src="assets/fonts-data.js"></script>
+<script src="assets/fonts.js"></script>
+</body>
+</html>
