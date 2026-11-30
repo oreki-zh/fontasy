@@ -13,16 +13,10 @@
   const DPR = Math.min(window.devicePixelRatio || 1, 2);
   renderer.setPixelRatio(DPR);
 
-  const W_FONT = {
-    bric: { font: s => `800 ${s}px "Bricolage Grotesque", sans-serif`, label: "Bricolage Grotesque 800", track: -0.035 },
-    noto: { font: s => `900 ${s}px "Noto Serif SC", serif`, label: "Noto Serif SC 900", track: 0.02 },
-    news: { font: s => `italic 400 ${s}px "Newsreader", serif`, label: "Newsreader Italic 400", track: -0.02 }
-  };
-  const WORD_SETS = {
-    en: [{ text: "Fontasy", ...W_FONT.bric }, { text: "Prompted.", ...W_FONT.news }, { text: "Glyphs", ...W_FONT.bric }],
-    zh: [{ text: "字体幻想", ...W_FONT.noto }, { text: "Fontasy", ...W_FONT.bric }, { text: "永字八法", ...W_FONT.noto }]
-  };
-  let WORDS = WORD_SETS[LANG];
+  /* the hero is set in Oculi, drawn from its outlines */
+  const WORDS = ["Fontasy", "Oculi", "Glyphs"];
+  const TRACK = -10;   // font units
+  let FONT = null;
 
   const VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
   const SIM = `precision highp float; varying vec2 vUv;
@@ -41,6 +35,7 @@
     uniform sampler2D uTrail; uniform sampler2D uA; uniform sampler2D uB;
     uniform float uMix; uniform float uTime; uniform float uAspect; uniform vec2 uPx;
     uniform vec3 uPaper; uniform vec3 uInk; uniform vec3 uAccent;
+    uniform vec2 uRes; uniform vec2 uMousePx; uniform vec4 uEyeA; uniform vec4 uEyeB; uniform float uReach;
     float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
     float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
       return mix(mix(hash(i), hash(i+vec2(1.0,0.0)), f.x), mix(hash(i+vec2(0.0,1.0)), hash(i+vec2(1.0,1.0)), f.x), f.y); }
@@ -65,6 +60,37 @@
       col = mix(col, uAccent, heat * smoothstep(0.35, 1.0, mm) * 0.9);
       col = mix(col, uAccent, edge * mm);
       col += (1.0 - mm) * heat * 0.01;
+
+      /* eyes: G and B hold each pixel's position inside its eye box */
+      vec2 uvs = vUv + off * 1.22;
+      vec3 sA = texture2D(uA, uvs).rgb, sB = texture2D(uB, uvs).rgb;
+      vec3 s = k < 0.5 ? sA : sB;
+      vec4 eb = k < 0.5 ? uEyeA : uEyeB;      // box half size (xy), eye half size (zw), px
+      if (s.g > 0.004 && s.b > 0.004 && eb.x > 0.0) {
+        vec2 l = (vec2(s.g, s.b) * 255.0 - 1.0) / 254.0 * 2.0 - 1.0;
+        vec2 px = vec2(uvs.x * uRes.x, (1.0 - uvs.y) * uRes.y);
+        vec2 c = px - l * eb.xy;
+        vec2 cuv = vec2(c.x / uRes.x, 1.0 - c.y / uRes.y);
+        float prox = 1.0 - smoothstep(uReach * 0.55, uReach, distance(c, uMousePx));
+        float warm = smoothstep(0.04, 0.22, texture2D(uTrail, cuv).b);
+        float open = max(prox, warm) * (1.0 - edge);
+        if (open > 0.03) {
+          vec2 q = (px - c) / (eb.zw * vec2(1.0, open));
+          float ed = (length(q) - 1.0) * min(eb.z, eb.w * open);
+          float aw = clamp(0.5 - ed, 0.0, 1.0);
+          if (aw > 0.0) {
+            vec2 to = uMousePx - c; float dl = length(to);
+            vec2 look = dl > 0.0 ? to / dl * min(1.0, dl / (uReach * 1.2)) : vec2(0.0);
+            float pr = eb.w * 0.64;
+            vec2 pc = c + look * (eb.zw - pr) * vec2(0.8, 0.8 * open);
+            vec3 white = vec3(0.965, 0.97, 0.975);
+            float ap = clamp(pr - distance(px, pc) + 0.5, 0.0, 1.0);
+            float ah = clamp(pr * 0.26 - distance(px, pc + vec2(-0.34, -0.36) * pr) + 0.5, 0.0, 1.0);
+            vec3 eyeCol = mix(mix(white, uInk, ap), white, ah);
+            col = mix(col, eyeCol, aw);
+          }
+        }
+      }
       gl_FragColor = vec4(col, 1.0);
     }`;
 
@@ -90,62 +116,75 @@
     uniforms: {
       uTrail: { value: null }, uA: { value: texA }, uB: { value: texB }, uMix: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 },
       uPx: { value: new THREE.Vector2() },
-      uPaper: { value: col("#E8EAED") }, uInk: { value: col("#0E1015") }, uAccent: { value: col("#2B36F5") }
+      uPaper: { value: col("#E8EAED") }, uInk: { value: col("#0E1015") }, uAccent: { value: col("#2B36F5") },
+      uRes: { value: new THREE.Vector2(1, 1) }, uMousePx: { value: new THREE.Vector2(-1e4, -1e4) },
+      uEyeA: { value: new THREE.Vector4() }, uEyeB: { value: new THREE.Vector4() }, uReach: { value: 200 }
     }
   });
 
   let W = 1, H = 1, cur = 0, wordB = 1;
   const boxes = {}, metrics = {};
 
-  /* draw a word with its metric guides; record glyph boxes for the readout */
+  /* draw a word with its metric guides into the R channel; eye boxes go into G and B.
+     Records glyph boxes for the readout. */
   function drawWord(c, wi) {
     const word = WORDS[wi];
     const ctx = c.getContext("2d");
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
     ctx.fillStyle = "#000"; ctx.fillRect(0, 0, c.width, c.height);
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-    const w = W, h = H, narrow = w < 700;
-    let size = Math.min(h * (narrow ? 0.30 : 0.40), w * 0.34);
-    ctx.font = word.font(size);
-    const measure = () => { let tot = 0; for (const ch of word.text) tot += ctx.measureText(ch).width + size * word.track; return tot - size * word.track; };
-    let tw = measure();
-    const maxW = w * (narrow ? 0.92 : 0.86);
-    if (tw > maxW) { size *= maxW / tw; ctx.font = word.font(size); tw = measure(); }
-    const base = h * (narrow ? 0.52 : 0.58);
-    const m = ch => ctx.measureText(ch);
-    const xh = m("x").actualBoundingBoxAscent, cap = m("H").actualBoundingBoxAscent;
-    const asc = m("d").actualBoundingBoxAscent, desc = m("p").actualBoundingBoxDescent;
-    const cjkTop = m("字").actualBoundingBoxAscent, cjkBot = m("字").actualBoundingBoxDescent;
+    const w = W, h = H, narrow = w < 700, F = FONT;
+    let size = Math.min(h * (narrow ? 0.34 : 0.46), w * 0.4);
+    const maxW = w * (narrow ? 0.92 : 0.84);
+    let tw = F.measure(word, TRACK) * size / F.upm;
+    if (tw > maxW) { size *= maxW / tw; tw = maxW; }
+    const k = size / F.upm;
+    const base = h * (narrow ? 0.54 : 0.6);
     const x0 = (w - tw) / 2;
-    const u = v => Math.round(v / size * 1000);
-    const guides = isCJK(word.text)
-      ? [[t("metric.emTop"), base - cjkTop], [t("metric.baseline"), base], [t("metric.emBottom"), base + cjkBot]]
-      : [[`${t("metric.ascender")} ${u(asc)}`, base - asc], [`${t("metric.cap")} ${u(cap)}`, base - cap], [`${t("metric.x")} ${u(xh)}`, base - xh], [`${t("metric.baseline")} 0`, base], [`${t("metric.descender")} −${u(desc)}`, base + desc]];
+    const guides = [["metric.ascender", F.asc], ["metric.cap", F.cap], ["metric.x", F.xh], ["metric.baseline", 0], ["metric.descender", F.desc]];
     ctx.font = LANG === "zh" ? `500 11px "Noto Serif SC", serif` : `500 10px "Geist Mono", monospace`;
     ctx.textBaseline = "bottom";
-    for (const [name, y] of guides) {
-      ctx.fillStyle = "rgb(36,36,36)";
-      ctx.fillRect(0, Math.round(y), w, 1);
-      if (!narrow) { ctx.fillStyle = "rgb(96,96,96)"; ctx.fillText(LANG === "zh" ? name : name.toUpperCase(), Math.max(16, x0 - 150), Math.round(y) - 3); }
+    for (const [key, v] of guides) {
+      const y = Math.round(base - v * k);
+      ctx.fillStyle = "rgb(36,0,0)"; ctx.fillRect(0, y, w, 1);
+      if (!narrow) {
+        ctx.fillStyle = "rgb(96,0,0)";
+        const name = `${t(key)} ${v < 0 ? "−" + Math.abs(Math.round(v)) : Math.round(v)}`;
+        ctx.fillText(LANG === "zh" ? name : name.toUpperCase(), Math.max(16, x0 - 150), y - 3);
+      }
     }
-    ctx.font = word.font(size);
-    ctx.textBaseline = "alphabetic";
-    let x = x0; const bx = [];
-    for (const chr of word.text) {
-      const mm = ctx.measureText(chr);
-      ctx.fillStyle = "rgb(30,30,30)";
-      ctx.fillRect(Math.round(x), base + 8, 1, 10);   // sidebearing tick
-      ctx.fillStyle = "#fff";
-      ctx.fillText(chr, x, base);
-      bx.push({ ch: chr, x, w: mm.width, top: base - Math.max(mm.actualBoundingBoxAscent, cap), bot: base + Math.max(mm.actualBoundingBoxDescent, 4) });
-      x += mm.width + size * word.track;
+    const bx = [], eyes = [];
+    ctx.fillStyle = "#f00";
+    GF.drawText(ctx, F, word, x0, base, size, {
+      track: TRACK,
+      onGlyph(g, x) {
+        ctx.fillStyle = "rgb(30,0,0)"; ctx.fillRect(Math.round(x), base + 8, 1, 10); ctx.fillStyle = "#f00";
+        bx.push({ ch: g.ch, x, w: g.adv * k, top: base - F.cap * k, bot: base + 4 });
+        for (const [ex, ey] of g.eyes) eyes.push([x + ex * k, base - ey * k]);
+      }
+    });
+    /* eye boxes: G = x position in box, B = y position in box (1..255) */
+    const ew = F.eye.w / 2 * k, eh = F.eye.h / 2 * k, hx = ew * 1.3, hy = eh * 1.5;
+    ctx.globalCompositeOperation = "lighter";
+    for (const [ex, ey] of eyes) {
+      let gr = ctx.createLinearGradient(ex - hx, 0, ex + hx, 0);
+      gr.addColorStop(0, "rgb(0,1,0)"); gr.addColorStop(1, "rgb(0,255,0)");
+      ctx.fillStyle = gr; ctx.fillRect(ex - hx, ey - hy, hx * 2, hy * 2);
+      gr = ctx.createLinearGradient(0, ey - hy, 0, ey + hy);
+      gr.addColorStop(0, "rgb(0,0,1)"); gr.addColorStop(1, "rgb(0,0,255)");
+      ctx.fillStyle = gr; ctx.fillRect(ex - hx, ey - hy, hx * 2, hy * 2);
     }
-    boxes[wi] = bx; metrics[wi] = { base, size };
+    ctx.globalCompositeOperation = "source-over";
+    boxes[wi] = bx; metrics[wi] = { base, size, eye: [hx, hy, ew, eh] };
   }
+  function eyeUniform(u, wi) { const e = metrics[wi] && metrics[wi].eye; if (e) u.set(e[0], e[1], e[2], e[3]); }
 
   function redrawBoth() {
     drawWord(texA.image, cur); drawWord(texB.image, wordB);
     texA.needsUpdate = true; texB.needsUpdate = true;
+    eyeUniform(outMat.uniforms.uEyeA.value, cur); eyeUniform(outMat.uniforms.uEyeB.value, wordB);
+    outMat.uniforms.uReach.value = metrics[cur].size * 0.62;
   }
   function resize() {
     W = host.clientWidth; H = host.clientHeight;
@@ -155,6 +194,7 @@
     simMat.uniforms.uAspect.value = W / H; outMat.uniforms.uAspect.value = W / H;
     simMat.uniforms.uRadius.value = W < 700 ? 0.0011 : 0.0022;
     outMat.uniforms.uPx.value.set(2 / sw, 2 / sh);
+    outMat.uniforms.uRes.value.set(W, H);
     for (const c of [texA.image, texB.image]) { c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); }
     redrawBoth();
   }
@@ -168,7 +208,7 @@
   });
   host.addEventListener("pointerleave", () => { mouse.last = performance.now() - 1500; });
 
-  const roGlyph = $("#roGlyph"), roPos = $("#roPos"), roSrc = $("#roSrc"), label = $("#heroFontLabel");
+  const roGlyph = $("#roGlyph"), roPos = $("#roPos"), roSrc = $("#roSrc");
   let lastRead = "";
   function readout(cx, cy, auto) {
     const wi = outMat.uniforms.uMix.value > 0.5 ? wordB : cur;
@@ -213,6 +253,7 @@
     outMat.uniforms.uTrail.value = rtA.texture;
     outMat.uniforms.uTime.value = time;
     renderer.setRenderTarget(null); renderer.render(scene, cam);
+    outMat.uniforms.uMousePx.value.set(mx > -5 ? cssX : -1e4, mx > -5 ? cssY : -1e4);
     if (mx > -5) readout(cssX, cssY, idle);
   }
 
@@ -221,28 +262,30 @@
     if (reduceMotion) return;
     tween = gsap.to(outMat.uniforms.uMix, {
       value: 1, duration: 2.0, ease: "power2.inOut",
-      onUpdate() { if (outMat.uniforms.uMix.value > 0.5) label.textContent = WORDS[wordB].label; },
       onComplete() {
         cur = wordB; wordB = (wordB + 1) % WORDS.length;
         [texA, texB] = [texB, texA];
         outMat.uniforms.uA.value = texA; outMat.uniforms.uB.value = texB;
         outMat.uniforms.uMix.value = 0;
         drawWord(texB.image, wordB); texB.needsUpdate = true;
+        eyeUniform(outMat.uniforms.uEyeA.value, cur); eyeUniform(outMat.uniforms.uEyeB.value, wordB);
+        outMat.uniforms.uReach.value = metrics[cur].size * 0.62;
         cycleTimer = setTimeout(nextWord, 4200);
       }
     });
   }
 
   document.addEventListener("langchange", () => {
+    if (!FONT) return;
     if (tween) tween.kill(); clearTimeout(cycleTimer);
-    WORDS = WORD_SETS[LANG]; cur = 0; wordB = 1;
-    outMat.uniforms.uMix.value = 0; label.textContent = WORDS[0].label; lastRead = "";
+    cur = 0; wordB = 1;
+    outMat.uniforms.uMix.value = 0; lastRead = "";
     redrawBoth();
     cycleTimer = setTimeout(nextWord, 4200);
   });
 
-  fontsReady.then(() => {
-    label.textContent = WORDS[0].label;
+  Promise.all([fontsReady, GF.load("fonts/oculi.json")]).then(([, f]) => {
+    FONT = f;
     resize();
     let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(resize, 150); });
     visibleLoop(host, frame);
@@ -260,17 +303,17 @@
     const d = Math.min(devicePixelRatio || 1, 2);
     cv.width = Math.round(r.width * d); cv.height = Math.round(r.height * d);
     const ctx = cv.getContext("2d"); ctx.setTransform(d, 0, 0, d, 0, 0);
-    const word = LANG === "zh" ? "字" : "Aa";
-    const cell = Math.max(5, Math.round(r.width / (isCJK(word) ? 64 : 46)));
+    const F = FONT, word = "Aa";
+    const cell = Math.max(5, Math.round(r.width / 46));
     const cols = Math.floor(r.width / cell), rows = Math.floor(r.height / cell);
     const S = 4, off = document.createElement("canvas"); off.width = cols * S; off.height = rows * S;
     const x = off.getContext("2d");
-    const font = s => isCJK(word) ? `900 ${s}px "Noto Serif SC", serif` : `800 ${s}px "Bricolage Grotesque", sans-serif`;
-    let size = rows * S * 0.8; x.font = font(size);
-    let m = x.measureText(word);
-    if (m.width > cols * S * 0.8) { size *= cols * S * 0.8 / m.width; x.font = font(size); m = x.measureText(word); }
+    let size = rows * S * 0.95;
+    const tw = F.measure(word) * size / F.upm;
+    if (tw > cols * S * 0.82) size *= cols * S * 0.82 / tw;
+    const k = size / F.upm, w2 = F.measure(word) * k;
     x.fillStyle = "#fff";
-    x.fillText(word, (off.width - m.width) / 2, (off.height + m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
+    GF.drawText(x, F, word, (off.width - w2) / 2, (off.height + F.cap * k) / 2, size);
     const px = x.getImageData(0, 0, off.width, off.height).data;
     const ox = (r.width - cols * cell) / 2, oy = (r.height - rows * cell) / 2;
     ctx.clearRect(0, 0, r.width, r.height);
@@ -281,12 +324,20 @@
     for (let q = 0; q < rows; q++) for (let c = 0; c < cols; c++) {
       let sum = 0;
       for (let yy = 0; yy < S; yy++) for (let xx = 0; xx < S; xx++) sum += px[((q * S + yy) * off.width + c * S + xx) * 4 + 3];
-      if (sum / (S * S * 255) <= (isCJK(word) ? 0.32 : 0.5)) continue;
+      if (sum / (S * S * 255) <= 0.5) continue;
       ctx.fillStyle = TONES[Math.floor(rnd() * TONES.length)];
       ctx.fillRect(ox + c * cell, oy + q * cell, cell - 1, cell - 1);
     }
   }
-  fontsReady.then(draw);
-  addEventListener("resize", () => { clearTimeout(draw._h); draw._h = setTimeout(draw, 150); });
-  document.addEventListener("langchange", draw);
+  let FONT = null;
+  GF.load("fonts/oculi.json").then(f => { FONT = f; draw(); addEventListener("resize", () => { clearTimeout(draw._h); draw._h = setTimeout(draw, 150); }); });
+})();
+
+/* ═════════════ HOME · Oculi as a CSS font, with eyes on the links ═════════════ */
+(function homeEyes() {
+  if (!window.opentype) return;
+  GF.load("fonts/oculi.json").then(f => GF.compile(f, "Oculi")).then(f => {
+    document.documentElement.classList.add("oculi-ready");
+    $$("[data-eyes]").forEach(el => GF.eyes(el, f, { reach: +(el.dataset.eyes || 0.3), inside: el.hasAttribute("data-eyes-inside") }));
+  }).catch(e => console.warn(e));
 })();

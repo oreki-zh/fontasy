@@ -4,7 +4,6 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const lerp = (a, b, t) => a + (b - a) * t;
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const isCJK = s => /[　-鿿＀-￯]/.test(s);
 const hex = s => "U+" + s.codePointAt(0).toString(16).toUpperCase().padStart(4, "0");
 
 /* ── language ── */
@@ -76,11 +75,9 @@ function visibleLoop(el, tick) {
 /* wait for the web fonts canvases draw with (with a timeout so nothing hangs) */
 const fontsReady = (async () => {
   const loads = [
-    '800 100px "Bricolage Grotesque"', '400 100px "Bricolage Grotesque"',
-    'italic 400 100px "Newsreader"', '400 100px "Newsreader"',
-    '400 100px "Martian Mono"', '400 14px "Geist Mono"'
+    '800 100px "Bricolage Grotesque"', '400 100px "Bricolage Grotesque"', '400 14px "Geist Mono"'
   ].map(f => document.fonts.load(f));
-  loads.push(document.fonts.load('900 100px "Noto Serif SC"', "字体幻想永方块拼字天地墨山水像素八法"));
+  loads.push(document.fonts.load('500 11px "Noto Serif SC"', "上伸部大写高度字基线下"));
   await Promise.race([Promise.allSettled(loads), new Promise(r => setTimeout(r, 3500))]);
 })();
 

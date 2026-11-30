@@ -91,8 +91,21 @@ def inside(a, b):
     return a[0] >= b[0] and a[1] >= b[1] and a[2] <= b[2] and a[3] <= b[3] and a != b
 
 
-def depth(i, boxes):
-    return sum(1 for j, b in enumerate(boxes) if j != i and inside(boxes[i], b))
+def point_in(pt, poly):
+    x, y = pt
+    hit = False
+    for k in range(len(poly)):
+        (x1, y1), (x2, y2) = poly[k], poly[(k + 1) % len(poly)]
+        if (y1 > y) != (y2 > y) and x < x1 + (y - y1) * (x2 - x1) / (y2 - y1):
+            hit = not hit
+    return hit
+
+
+def depth(i, boxes, polys):
+    """How many other contours enclose contour i (bbox prefilter, then point-in-polygon)."""
+    probe = polys[i][0]
+    return sum(1 for j, b in enumerate(boxes)
+               if j != i and inside(boxes[i], b) and point_in(probe, polys[j]))
 
 
 def main():
@@ -131,10 +144,11 @@ def main():
         if ch.strip() and not contours:
             errors.append(f"{label}: empty outline")
             continue
-        boxes = [bbox(c) for c in contours if len(c) > 2]
-        for k, c in enumerate(c for c in contours if len(c) > 2):
+        polys = [c for c in contours if len(c) > 2]
+        boxes = [bbox(c) for c in polys]
+        for k, c in enumerate(polys):
             a = area(c)
-            nested = depth(k, boxes)
+            nested = depth(k, boxes, polys)
             want_ccw = nested % 2 == 0
             if (a > 0) != want_ccw and abs(a) > 1:
                 warnings.append(f"{label}: contour {k + 1} runs {'clockwise' if a < 0 else 'counter-clockwise'}; "
