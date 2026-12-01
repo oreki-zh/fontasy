@@ -153,7 +153,7 @@
   }
 
   /* ── glyph inspector: outline at large size, metric lines from the font file, eyes awake ── */
-  const ins = { look: [0, 0], open: 0, raf: 0 };
+  const ins = { look: [0, 0], open: 0, v: 0, raf: 0 };
   function drawInspector() {
     const cv = $("#inspector"); const f = FONTS[state.i];
     const ch = state.glyph || glyphSet(f)[0];
@@ -190,18 +190,24 @@
     ctx.moveTo(Math.round(x + aw) + .5, 18); ctx.lineTo(Math.round(x + aw) + .5, h - 18); ctx.stroke();
     ctx.fillStyle = "#0E1015";
     GF.drawText(ctx, font, ch, x, base, k * font.upm);
-    for (const [ex, ey] of g.eyes) {
-      const sx = x + ex * k, sy = base - ey * k;
-      GF.drawEye(ctx, font, sx, sy, k, state.eyes === "closed" ? 0 : Math.max(ins.open, state.eyes === "open" ? 1 : 0), ins.look[0], ins.look[1]);
+    if (g.eyes.length) {
+      const pts = g.eyes.map(([ex, ey]) => [x + ex * k, base - ey * k]);
+      const openVal = state.eyes === "closed" ? 0 : state.eyes === "open" ? Math.max(1, ins.open) : ins.open;
+      GF.drawEyes(ctx, font, pts, k, openVal, () => ins.look);
       if (state.eyes !== "closed" && ins.open < 0.5 && state.eyes !== "open") {
-        ctx.strokeStyle = "rgba(43,54,245,.55)"; ctx.beginPath(); ctx.arc(sx, sy, font.eye.w * 0.62 * k, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = "rgba(43,54,245,.55)";
+        ctx.setLineDash([3, 3]);
+        for (const [sx, sy] of pts) {
+          ctx.beginPath(); ctx.ellipse(sx, sy, font.eye.w * 0.56 * k, font.eye.h * 0.54 * k, 0, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.setLineDash([]);
       }
     }
     ctx.font = labelFont; ctx.fillStyle = "#2B36F5"; ctx.textAlign = "center";
     ctx.fillText(`${LANG === "zh" ? t("fonts.advance") : t("fonts.advance").toUpperCase()} ${Math.round(g.adv)}`, w / 2, h - 6);
     ctx.textAlign = "left";
   }
-  /* inspector eyes open while the pointer is over it and follow it */
+  /* inspector eyes pop open with spring bounce while the pointer is over it and follow it */
   (function inspectorEyes() {
     const cv = $("#inspector"); let over = false, last = 0;
     cv.addEventListener("pointerenter", () => { over = true; kick(); });
@@ -215,10 +221,11 @@
     function step(now) {
       const dt = Math.min(0.05, (now - last) / 1000); last = now;
       const target = over ? 1 : 0;
-      ins.open += (target - ins.open) * Math.min(1, dt * (target ? 12 : 6));
-      if (reduceMotion) ins.open = target;
+      if (reduceMotion) { ins.open = target; ins.v = 0; }
+      else if (target > 0.5) { ins.v += ((target - ins.open) * 260 - ins.v * 18) * dt; ins.open = Math.max(0, ins.open + ins.v * dt); }
+      else { ins.v = 0; ins.open += (target - ins.open) * Math.min(1, dt * 14); }
       drawInspector();
-      ins.raf = Math.abs(target - ins.open) > 0.01 ? requestAnimationFrame(step) : 0;
+      ins.raf = (Math.abs(target - ins.open) > 0.008 || Math.abs(ins.v) > 0.02) ? requestAnimationFrame(step) : 0;
     }
   })();
 

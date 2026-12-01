@@ -11,7 +11,7 @@ window.I18N = {
     "hero.auto": "Auto",
     "hero.cursor": "Cursor",
 
-    "cat.oculi": "Display · Rounded", "strip.glyphs": "103 glyphs", "strip.eyes": "190 eyes",
+    "cat.oculi": "Display · Rounded", "strip.glyphs": "103 glyphs", "strip.eyes": "142 eyes",
 
     "room.fonts.tag": "02",
     "room.fonts.count": "1 family",
@@ -64,7 +64,7 @@ window.I18N = {
     "hero.auto": "自动",
     "hero.cursor": "光标",
 
-    "cat.oculi": "展示 · 圆体", "strip.glyphs": "103 个字形", "strip.eyes": "190 只眼睛",
+    "cat.oculi": "展示 · 圆体", "strip.glyphs": "103 个字形", "strip.eyes": "142 只眼睛",
 
     "room.fonts.tag": "02",
     "room.fonts.count": "1 套",

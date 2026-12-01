@@ -61,33 +61,47 @@
       col = mix(col, uAccent, edge * mm);
       col += (1.0 - mm) * heat * 0.01;
 
-      /* eyes: G and B hold each pixel's position inside its eye box */
+      /* cartoon binocular eyes: G and B hold each pixel's position inside the pair box */
       vec2 uvs = vUv + off * 1.22;
       vec3 sA = texture2D(uA, uvs).rgb, sB = texture2D(uB, uvs).rgb;
       vec3 s = k < 0.5 ? sA : sB;
-      vec4 eb = k < 0.5 ? uEyeA : uEyeB;      // box half size (xy), eye half size (zw), px
+      vec4 eb = k < 0.5 ? uEyeA : uEyeB;      // pair box half size (xy), single sclera half size (zw), px
       if (s.g > 0.004 && s.b > 0.004 && eb.x > 0.0) {
         vec2 l = (vec2(s.g, s.b) * 255.0 - 1.0) / 254.0 * 2.0 - 1.0;
         vec2 px = vec2(uvs.x * uRes.x, (1.0 - uvs.y) * uRes.y);
         vec2 c = px - l * eb.xy;
         vec2 cuv = vec2(c.x / uRes.x, 1.0 - c.y / uRes.y);
-        float prox = 1.0 - smoothstep(uReach * 0.55, uReach, distance(c, uMousePx));
+        float prox = 1.0 - smoothstep(uReach * 0.45, uReach, distance(c, uMousePx));
         float warm = smoothstep(0.04, 0.22, texture2D(uTrail, cuv).b);
-        float open = max(prox, warm) * (1.0 - edge);
+        float rawOpen = max(prox, warm) * (1.0 - edge);
+        float open = rawOpen > 0.0 ? smoothstep(0.0, 0.78, rawOpen) + 0.08 * sin(smoothstep(0.45, 1.0, rawOpen) * 3.14159) : 0.0;
         if (open > 0.03) {
-          vec2 q = (px - c) / (eb.zw * vec2(1.0, open));
-          float ed = (length(q) - 1.0) * min(eb.z, eb.w * open);
-          float aw = clamp(0.5 - ed, 0.0, 1.0);
-          if (aw > 0.0) {
-            vec2 to = uMousePx - c; float dl = length(to);
-            vec2 look = dl > 0.0 ? to / dl * min(1.0, dl / (uReach * 1.2)) : vec2(0.0);
-            float pr = eb.w * 0.64;
-            vec2 pc = c + look * (eb.zw - pr) * vec2(0.8, 0.8 * open);
-            vec3 white = vec3(0.965, 0.97, 0.975);
-            float ap = clamp(pr - distance(px, pc) + 0.5, 0.0, 1.0);
-            float ah = clamp(pr * 0.26 - distance(px, pc + vec2(-0.34, -0.36) * pr) + 0.5, 0.0, 1.0);
-            vec3 eyeCol = mix(mix(white, uInk, ap), white, ah);
-            col = mix(col, eyeCol, aw);
+          float dx = eb.z * 1.0577;
+          float rim = eb.z * 0.25;
+          float sx = open > 1.0 ? inversesqrt(open) : 1.0 + (1.0 - open) * 0.06;
+          vec2 scR = vec2(eb.z * sx, max(0.5, eb.w * open));
+          vec2 rmR = vec2(eb.z * sx + rim, max(eb.w * 0.68, eb.w * open) + rim);
+          vec2 cL = c + vec2(-dx, 0.0), cR = c + vec2(dx, 0.0);
+          vec2 qrL = (px - (cL + vec2(0.0, -eb.z * 0.04))) / rmR;
+          vec2 qrR = (px - (cR + vec2(0.0, -eb.z * 0.04))) / rmR;
+          float dRim = min(length(qrL) - 1.0, length(qrR) - 1.0) * min(rmR.x, rmR.y);
+          col = mix(col, uInk, clamp(0.5 - dRim, 0.0, 1.0));
+
+          vec2 ec = px.x < c.x ? cL : cR;
+          vec2 qs = (px - ec) / scR;
+          float aScl = clamp(0.5 - (length(qs) - 1.0) * min(scR.x, scR.y), 0.0, 1.0);
+          if (aScl > 0.0) {
+            vec2 to = uMousePx - ec; float dl = length(to);
+            vec2 look = dl > 0.0 ? to / dl * min(1.0, dl / (uReach * 1.1)) : vec2(0.0);
+            vec2 pr = vec2(eb.z * 0.558, eb.w * 0.50);
+            vec2 pc = ec + look * max(vec2(0.0), scR - pr) * 0.84;
+            vec2 qp = (px - pc) / pr;
+            float ap = clamp(0.5 - (length(qp) - 1.0) * min(pr.x, pr.y), 0.0, 1.0);
+            float ah1 = clamp(pr.x * 0.34 - distance(px, pc + vec2(-0.30 * pr.x, -0.32 * pr.y)) + 0.5, 0.0, 1.0);
+            float ah2 = clamp(pr.x * 0.15 - distance(px, pc + vec2(0.30 * pr.x, 0.30 * pr.y)) + 0.5, 0.0, 1.0);
+            vec3 white = vec3(0.97, 0.975, 0.985);
+            vec3 eyeCol = mix(mix(white, uInk, ap), vec3(1.0), max(ah1, ah2));
+            col = mix(col, eyeCol, aScl);
           }
         }
       }
@@ -154,27 +168,41 @@
         ctx.fillText(LANG === "zh" ? name : name.toUpperCase(), Math.max(16, x0 - 150), y - 3);
       }
     }
-    const bx = [], eyes = [];
+    const bx = [], pairs = [];
     ctx.fillStyle = "#f00";
     GF.drawText(ctx, F, word, x0, base, size, {
       track: TRACK,
       onGlyph(g, x) {
         ctx.fillStyle = "rgb(30,0,0)"; ctx.fillRect(Math.round(x), base + 8, 1, 10); ctx.fillStyle = "#f00";
         bx.push({ ch: g.ch, x, w: g.adv * k, top: base - F.cap * k, bot: base + 4 });
-        for (const [ex, ey] of g.eyes) eyes.push([x + ex * k, base - ey * k]);
+        if (g.eyes.length === 2) {
+          const cx = (g.eyes[0][0] + g.eyes[1][0]) / 2, cy = (g.eyes[0][1] + g.eyes[1][1]) / 2;
+          pairs.push([x + cx * k, base - cy * k]);
+        } else if (g.eyes.length === 1) {
+          pairs.push([x + g.eyes[0][0] * k, base - g.eyes[0][1] * k]);
+        }
       }
     });
-    /* eye boxes: G = x position in box, B = y position in box (1..255) */
-    const ew = F.eye.w / 2 * k, eh = F.eye.h / 2 * k, hx = ew * 1.3, hy = eh * 1.5;
-    ctx.globalCompositeOperation = "lighter";
-    for (const [ex, ey] of eyes) {
-      let gr = ctx.createLinearGradient(ex - hx, 0, ex + hx, 0);
+    /* binocular pair boxes: G = x in box, B = y in box (1..255), drawn without cross-box addition */
+    const ew = F.eye.w / 2 * k, eh = F.eye.h / 2 * k, hx = ew * 2.45, hy = eh * 1.48;
+    const gbCv = drawWord._gb || (drawWord._gb = document.createElement("canvas"));
+    gbCv.width = c.width; gbCv.height = c.height;
+    const gb = gbCv.getContext("2d");
+    gb.setTransform(DPR, 0, 0, DPR, 0, 0);
+    for (const [ex, ey] of pairs) {
+      gb.globalCompositeOperation = "source-over";
+      gb.fillStyle = "#000"; gb.fillRect(ex - hx, ey - hy, hx * 2, hy * 2);
+      gb.globalCompositeOperation = "lighter";
+      let gr = gb.createLinearGradient(ex - hx, 0, ex + hx, 0);
       gr.addColorStop(0, "rgb(0,1,0)"); gr.addColorStop(1, "rgb(0,255,0)");
-      ctx.fillStyle = gr; ctx.fillRect(ex - hx, ey - hy, hx * 2, hy * 2);
-      gr = ctx.createLinearGradient(0, ey - hy, 0, ey + hy);
+      gb.fillStyle = gr; gb.fillRect(ex - hx, ey - hy, hx * 2, hy * 2);
+      gr = gb.createLinearGradient(0, ey - hy, 0, ey + hy);
       gr.addColorStop(0, "rgb(0,0,1)"); gr.addColorStop(1, "rgb(0,0,255)");
-      ctx.fillStyle = gr; ctx.fillRect(ex - hx, ey - hy, hx * 2, hy * 2);
+      gb.fillStyle = gr; gb.fillRect(ex - hx, ey - hy, hx * 2, hy * 2);
     }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.drawImage(gbCv, 0, 0);
     ctx.globalCompositeOperation = "source-over";
     boxes[wi] = bx; metrics[wi] = { base, size, eye: [hx, hy, ew, eh] };
   }

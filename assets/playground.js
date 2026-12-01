@@ -23,27 +23,33 @@
     const ctx = c.getContext("2d");
     return { c, ctx, size() { c.width = Math.round(W * DPR); c.height = Math.round(H * DPR); ctx.setTransform(DPR, 0, 0, DPR, 0, 0); } };
   }
-  /* eye state for one glyph: open eases toward a target, with random blinks */
-  function eyeState() { return { open: 0, hold: 0, blink: 1 + Math.random() * 5 }; }
+  /* eye state for one glyph: spring squash-and-stretch pop with cartoon blinks */
+  function eyeState() { return { open: 0, v: 0, hold: 0, blink: 1.2 + Math.random() * 4.5 }; }
   function stepEye(s, want, dt) {
     let target = want ? 1 : 0;
     if (want) s.hold = 0.5; else if (s.hold > 0) { s.hold -= dt; target = 1; }
-    if (target && !reduceMotion) { s.blink -= dt; if (s.blink < 0) { if (s.blink < -0.13) s.blink = 1.5 + Math.random() * 5; else target = 0.04; } }
-    s.open += (target - s.open) * Math.min(1, dt * (target > s.open ? 14 : 6));
-    if (reduceMotion) s.open = target;
+    if (target && !reduceMotion) {
+      s.blink -= dt;
+      if (s.blink < 0) {
+        if (s.blink < -0.13) s.blink = Math.random() < 0.18 ? 0.18 : 1.6 + Math.random() * 4.5;
+        else target = 0.04;
+      }
+    }
+    if (reduceMotion) { s.open = target; s.v = 0; }
+    else if (target > 0.5) { s.v += ((target - s.open) * 260 - s.v * 18) * dt; s.open = Math.max(0, s.open + s.v * dt); }
+    else { s.v = 0; s.open += (target - s.open) * Math.min(1, dt * 18); }
     return s.open;
   }
   function look(fromX, fromY, toX, toY, reach) {
     const vx = toX - fromX, vy = toY - fromY, d = Math.hypot(vx, vy) || 1, f = Math.min(1, d / reach);
     return [vx / d * f, vy / d * f];
   }
-  /* draw glyph g with its baseline-left at (x, y) and its eyes */
+  /* draw glyph g with its baseline-left at (x, y) and its side-by-side cartoon eyes */
   function glyphAt(ctx, g, x, y, k, color, open, lookAt, white = PAPER3, ink = INK) {
     ctx.save(); ctx.translate(x, y); ctx.scale(k, -k); ctx.fillStyle = color; ctx.fill(g._p); ctx.restore();
-    if (open > 0.02) for (const [ex, ey] of g.eyes) {
-      const sx = x + ex * k, sy = y - ey * k;
-      const [lx, ly] = lookAt ? look(sx, sy, lookAt[0], lookAt[1], k * 900) : [0, 0];
-      GF.drawEye(ctx, F, sx, sy, k, open, lx, ly, white, ink);
+    if (open > 0.02 && g.eyes.length) {
+      const pts = g.eyes.map(([ex, ey]) => [x + ex * k, y - ey * k]);
+      GF.drawEyes(ctx, F, pts, k, open, lookAt ? (sx, sy) => look(sx, sy, lookAt[0], lookAt[1], k * 850) : null, white, ink);
     }
   }
 
@@ -170,20 +176,31 @@
         ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.fillRect(x, y + s - 1, s, 1); ctx.fillRect(x + s - 1, y, 1, s);
         if (flash > 0) { ctx.fillStyle = `rgba(255,255,255,${flash})`; ctx.fillRect(x, y, s, s); }
       }
-      /* pixel eyes once the word is built */
+      /* pixel cartoon eyes once the word is built (pass 1: dark rims, pass 2: scleras & pupils) */
       function pixelEyes(open) {
         if (open < 0.05) return;
-        const k = eyes.k, ew = F.eye.w / 2 * k, eh = F.eye.h / 2 * k * open, pr = F.eye.pupil * k;
+        const k = eyes.k, sx = open > 1 ? 1 / Math.sqrt(open) : 1;
+        const ew = F.eye.w / 2 * k * sx, eh = F.eye.h / 2 * k * open;
+        const prx = F.eye.pupil * k, pry = (F.eye.pupilY || F.eye.pupil * 1.2) * k;
+        ctx.fillStyle = "#0E1015";
+        for (const [ex, ey] of eyes) {
+          const rh = Math.max(F.eye.h / 2 * k * 0.68, eh) + 1;
+          for (let r = Math.floor(ey - rh) - 1; r <= Math.ceil(ey + rh) + 1; r++) for (let c = Math.floor(ex - ew) - 2; c <= Math.ceil(ex + ew) + 2; c++) {
+            const qx = (c + 0.5 - ex) / (ew + 1), qy = (r + 0.5 - ey) / rh;
+            if (qx * qx + qy * qy <= 1) ctx.fillRect(ox + c * cell, oy + r * cell, cell - 1, cell - 1);
+          }
+        }
         for (const [ex, ey] of eyes) {
           const [lx, ly] = P.on ? look(ox + ex * cell, oy + ey * cell, P.x, P.y, 400) : [0, 0];
-          const px = ex + lx * (ew - pr) * 0.8, py = ey + ly * Math.max(0, eh - pr) * 0.8;
+          const px = ex + lx * Math.max(0, ew - prx) * 0.85, py = ey + ly * Math.max(0, eh - pry) * 0.82;
+          const hc = Math.floor(px - prx * 0.28), hr = Math.floor(py - pry * 0.30);
           for (let r = Math.floor(ey - eh) - 1; r <= Math.ceil(ey + eh) + 1; r++) for (let c = Math.floor(ex - ew) - 1; c <= Math.ceil(ex + ew) + 1; c++) {
-            const qx = (c + 0.5 - ex) / (ew + 1), qy = (r + 0.5 - ey) / (Math.max(0.01, eh) + 1);
-            if (qx * qx + qy * qy > 1) continue;
-            const ix = (c + 0.5 - ex) / ew, iy = (r + 0.5 - ey) / Math.max(0.01, eh);
-            if (ix * ix + iy * iy > 1) { ctx.fillStyle = "#0E1015"; ctx.fillRect(ox + c * cell, oy + r * cell, cell - 1, cell - 1); continue; }
-            const inPupil = Math.hypot(c + 0.5 - px, r + 0.5 - py) < pr;
-            ctx.fillStyle = inPupil ? "#0E1015" : "#FFFFFF";
+            const ix = (c + 0.5 - ex) / Math.max(0.01, ew), iy = (r + 0.5 - ey) / Math.max(0.01, eh);
+            if (ix * ix + iy * iy > 1) continue;
+            const dxp = (c + 0.5 - px) / Math.max(0.01, prx), dyp = (r + 0.5 - py) / Math.max(0.01, pry);
+            const inPupil = dxp * dxp + dyp * dyp < 1;
+            const isHi = inPupil && c === hc && r === hr && prx >= 1.1;
+            ctx.fillStyle = inPupil && !isHi ? "#0E1015" : "#FFFFFF";
             ctx.fillRect(ox + c * cell, oy + r * cell, cell - 1, cell - 1);
           }
         }
