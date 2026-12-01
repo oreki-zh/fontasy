@@ -53,11 +53,12 @@
     el.style.fontWeight = state.axes.wght ? Math.round(state.axes.wght) : 400;
   }
 
-  function select(i) {
+  function select(i, push = true) {
     state.i = i; const f = FONTS[i];
     state.axes = {}; f.axes.forEach(a => state.axes[a.tag] = a.value);
     state.glyph = null;
     $("#tester").textContent = L(f.tester);
+    if (push) history.replaceState(null, "", "#" + f.id);
     renderList(); render(true);
   }
 
@@ -235,8 +236,9 @@
     requestAnimationFrame(() => { layers.forEach(L => L.layout()); drawInspector(); });
   }));
   addEventListener("resize", () => drawInspector());
+  addEventListener("hashchange", () => { const i = FONTS.findIndex(f => "#" + f.id === location.hash); if (i >= 0 && i !== state.i) select(i, false); });
   document.addEventListener("langchange", () => { renderList(); render(true); });
 
-  select(0);
+  select(Math.max(0, FONTS.findIndex(f => "#" + f.id === location.hash)), false);
   Promise.allSettled(loading).then(() => fontsReady).then(() => render(true));
 })();

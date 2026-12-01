@@ -22,6 +22,16 @@ const FONTS = [
     styles: { en: "Regular", zh: "常规" },
     axes: [],
     tester: "Sphinx of black quartz, judge my vow"
+  },
+  {
+    id: "wesen",
+    name: { en: "Wesen", zh: "Wesen" },
+    family: "Wesen", glyphs: "fonts/wesen.json",
+    year: "2026", sample: "Ag", hero: "Ag",
+    category: { en: "Sans · Neo-Grotesque", zh: "无衬线 · 新哥特体" },
+    styles: { en: "Regular", zh: "常规" },
+    axes: [],
+    tester: "Sphinx of black quartz, judge my vow"
   }
 ];
 

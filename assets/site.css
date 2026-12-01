@@ -313,7 +313,8 @@ footer .addr{user-select:all}
 .seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper-3)}
 .seg button:focus-visible{outline:2px solid var(--ultra)}
 .oculi,.strip-track b.oculi{font-family:"Oculi",var(--f-display)}
-html:not(.oculi-ready) .oculi{visibility:hidden}
+.wesen,.strip-track b.wesen{font-family:"Wesen",var(--f-body);font-weight:400}
+html:not(.oculi-ready) .oculi,html:not(.wesen-ready) .wesen{visibility:hidden}
 
 /* ───────── playground: one full-screen room ───────── */
 body.pg{height:100vh;height:100dvh;overflow:hidden;--pg-bg:color-mix(in srgb,var(--paper) 88%,transparent);--pg-fg:var(--ink);--pg-fg2:var(--ink-2);--pg-line:var(--rule);--pg-chip:color-mix(in srgb,var(--paper-3) 70%,transparent)}

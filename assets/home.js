@@ -361,11 +361,14 @@
   GF.load("fonts/oculi.json").then(f => { FONT = f; draw(); addEventListener("resize", () => { clearTimeout(draw._h); draw._h = setTimeout(draw, 150); }); });
 })();
 
-/* ═════════════ HOME · Oculi as a CSS font, with eyes on the links ═════════════ */
+/* ═════════════ HOME · glyph fonts compiled as CSS fonts for hero index & strip ═════════════ */
 (function homeEyes() {
   if (!window.opentype) return;
   GF.load("fonts/oculi.json").then(f => GF.compile(f, "Oculi")).then(f => {
     document.documentElement.classList.add("oculi-ready");
     $$("[data-eyes]").forEach(el => GF.eyes(el, f, { reach: +(el.dataset.eyes || 0.3), inside: el.hasAttribute("data-eyes-inside") }));
+  }).catch(e => console.warn(e));
+  GF.load("fonts/wesen.json").then(f => GF.compile(f, "Wesen")).then(() => {
+    document.documentElement.classList.add("wesen-ready");
   }).catch(e => console.warn(e));
 })();

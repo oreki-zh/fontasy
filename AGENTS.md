@@ -14,11 +14,10 @@ The site is **visual first**. The type is the content.
 - Only Latin (English) typefaces. No Chinese fonts are designed or shown.
 - Every piece of interface text exists in English and Chinese. The language switch shows one language at a time, never both mixed.
 
-## The current typeface: Oculi
+## Typefaces
 
-`fonts/oculi.json` is a round monoline display face where every glyph (A–Z, a–z, 0–9, punctuation, symbols) has eyes. Closed lids with lashes are cut into the outlines, so the font works anywhere. The site draws the open eyes on top: they open when the pointer comes near, follow it, and blink.
-
-- Source: `tools/build_oculi.py` (skeleton strokes inflated with shapely, `pip install shapely`). Edit the glyph table there and run `python3 tools/build_oculi.py`, then the checker. Do not hand-edit `oculi.json`.
+- **Oculi** (`fonts/oculi.json`, source `tools/build_oculi.py`): a round monoline display face where glyphs carry a pair of side-by-side cartoon eyes. Closed lids with lashes are cut into the outlines, so the font works anywhere. The site draws the open eyes on top: they open when the pointer comes near, follow it, and blink.
+- **Wesen** (`fonts/wesen.json`, source `tools/build_wesen.py`): a crisp Swiss technical neo-grotesque with flat horizontal apertures, optical stroke contrast, thinned shoulder joins, and tabular figures.
 - Glyph JSON may carry eyes: a top-level `"eye": { "w", "h", "pupil" }` (font units) and per glyph `"eyes": [[x, y], …]` (eye centres). Any font with these fields gets eyes on the site.
 
 ## Pages

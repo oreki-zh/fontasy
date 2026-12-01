@@ -12,9 +12,10 @@ window.I18N = {
     "hero.cursor": "Cursor",
 
     "cat.oculi": "Display · Rounded", "strip.glyphs": "103 glyphs", "strip.eyes": "142 eyes",
+    "cat.wesen": "Sans · Neo-Grotesque", "strip.wesen.glyphs": "106 glyphs",
 
     "room.fonts.tag": "02",
-    "room.fonts.count": "1 family",
+    "room.fonts.count": "2 families",
     "room.fonts.h": "Fonts",
     "room.play.tag": "03",
     "room.play.count": "11 pieces",
@@ -67,9 +68,10 @@ window.I18N = {
     "hero.cursor": "光标",
 
     "cat.oculi": "展示 · 圆体", "strip.glyphs": "103 个字形", "strip.eyes": "142 只眼睛",
+    "cat.wesen": "无衬线 · 新哥特体", "strip.wesen.glyphs": "106 个字形",
 
     "room.fonts.tag": "02",
-    "room.fonts.count": "1 套",
+    "room.fonts.count": "2 套",
     "room.fonts.h": "字体",
     "room.play.tag": "03",
     "room.play.count": "11 件",
