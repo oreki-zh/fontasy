@@ -363,8 +363,8 @@ body.pg[data-theme="dark"] .pg-list button[aria-current="true"] i{color:var(--ul
   .pg-head{grid-row:2}
   .pg-dock{grid-column:1;grid-row:3}
   .pg-dock input{flex:1;width:auto}
-  .pg-list{top:auto;bottom:auto;right:var(--gutter-r);transform:none;top:64px;flex-direction:row;gap:0}
-  .pg-list button{padding:4px 5px}
+  .pg-list{top:auto;bottom:auto;left:var(--gutter-l);right:var(--gutter-r);transform:none;top:64px;flex-direction:row;justify-content:flex-end;flex-wrap:wrap;gap:0}
+  .pg-list button{padding:4px 4px}
   .pg-list button span{display:none}
   .pg-list button i{width:auto}
 }

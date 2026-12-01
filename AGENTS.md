@@ -27,7 +27,7 @@ The site is **visual first**. The type is the content.
 | --- | --- |
 | `index.html` | Home. WebGL "ink-lens" hero: a word in Oculi and its metric lines are drawn into a texture, a fluid trail from the cursor refracts it with an R/G/B split, and the eyes near the cursor open in the shader. Below it, links to the two other pages. |
 | `fonts.html` | Font list, specimen with metadata, type tester (size, eyes: hover / open / closed), waterfall, glyph grid with a metrics inspector. |
-| `playground.html` | A full-screen room of type experiments, one at a time, switched with ← →, the numbered list or `#id` in the URL: Watchers, Block Type, Glyph Dust, Gravity, Contours, Trail, Weight Field, Kaleidoscope. One text field feeds the current effect. |
+| `playground.html` | A full-screen room of type experiments, one at a time, switched with ← →, the numbered list or `#id` in the URL: Watchers, Block Type, Glyph Dust, Gravity, Contours, Trail, Weight Field, Kaleidoscope, Cylinder, Elastic, Slit Wave. One text field feeds the current effect. |
 
 ## Files
 

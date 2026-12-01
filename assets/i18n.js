@@ -17,7 +17,7 @@ window.I18N = {
     "room.fonts.count": "1 family",
     "room.fonts.h": "Fonts",
     "room.play.tag": "03",
-    "room.play.count": "8 pieces",
+    "room.play.count": "11 pieces",
     "room.play.h": "Playground",
 
     "foot.set": "Set in Oculi, Bricolage Grotesque, Geist",
@@ -46,8 +46,10 @@ window.I18N = {
     "play.title": "Playground",
     "fx.watchers": "Watchers", "fx.blocks": "Block Type", "fx.dust": "Glyph Dust", "fx.gravity": "Gravity",
     "fx.contours": "Contours", "fx.trail": "Trail", "fx.field": "Weight Field", "fx.kaleido": "Kaleidoscope",
+    "fx.cylinder": "Cylinder", "fx.elastic": "Elastic", "fx.louvers": "Slit Wave",
     "hint.watchers": "Move · Click", "hint.blocks": "Type · Click", "hint.dust": "Move · Click", "hint.gravity": "Type · Drag · Click",
     "hint.contours": "Move · Click", "hint.trail": "Move · Type", "hint.field": "Move · Type", "hint.kaleido": "Move · Click",
+    "hint.cylinder": "Move · Click", "hint.elastic": "Drag · Click", "hint.louvers": "Move · Click",
     "pg.prev": "Previous", "pg.next": "Next", "pg.type": "Text",
 
     "toast.copied": "Copied",
@@ -70,7 +72,7 @@ window.I18N = {
     "room.fonts.count": "1 套",
     "room.fonts.h": "字体",
     "room.play.tag": "03",
-    "room.play.count": "8 件",
+    "room.play.count": "11 件",
     "room.play.h": "特效",
 
     "foot.set": "本站字体：Oculi、Bricolage Grotesque、Geist、思源宋体",
@@ -99,8 +101,10 @@ window.I18N = {
     "play.title": "特效",
     "fx.watchers": "注视", "fx.blocks": "方块拼字", "fx.dust": "粒子字形", "fx.gravity": "重力",
     "fx.contours": "等高线", "fx.trail": "跟随", "fx.field": "字重磁场", "fx.kaleido": "万花筒",
+    "fx.cylinder": "字轮", "fx.elastic": "弹性字膜", "fx.louvers": "光栅切面",
     "hint.watchers": "移动 · 点击", "hint.blocks": "输入 · 点击", "hint.dust": "移动 · 点击", "hint.gravity": "输入 · 拖拽 · 点击",
     "hint.contours": "移动 · 点击", "hint.trail": "移动 · 输入", "hint.field": "移动 · 输入", "hint.kaleido": "移动 · 点击",
+    "hint.cylinder": "移动 · 点击", "hint.elastic": "拖拽 · 点击", "hint.louvers": "移动 · 点击",
     "pg.prev": "上一个", "pg.next": "下一个", "pg.type": "文字",
 
     "toast.copied": "已复制",

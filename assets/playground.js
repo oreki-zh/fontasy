@@ -17,6 +17,39 @@
     const b = n.length ? [x0, y0, x1, y1] : [0, 0, g.adv, F.xh];
     bboxCache.set(g, b); return b;
   }
+  const polyCache = new Map();
+  function contoursOf(g, step = 26) {   // subdivided closed polygon rings in font units
+    const key = g.ch + ":" + step;
+    if (polyCache.has(key)) return polyCache.get(key);
+    const tok = (g.d || "").match(/[MLHVCSQTZmlhvcsqtz]|-?\d*\.?\d+/g) || [];
+    const raw = [];
+    let cur = null, i = 0, cmd = "", x = 0, y = 0, sx = 0, sy = 0;
+    const num = () => parseFloat(tok[i++]);
+    while (i < tok.length) {
+      if (/[A-Za-z]/.test(tok[i])) cmd = tok[i++];
+      const C = cmd.toUpperCase(), rel = cmd !== C;
+      if (C === "Z") { if (cur && cur.length > 2) raw.push(cur); cur = null; x = sx; y = sy; continue; }
+      if (C === "M") { x = (rel ? x : 0) + num(); y = (rel ? y : 0) + num(); sx = x; sy = y; if (cur && cur.length > 2) raw.push(cur); cur = [[x, y]]; cmd = rel ? "l" : "L"; }
+      else if (C === "L") { x = (rel ? x : 0) + num(); y = (rel ? y : 0) + num(); if (cur) cur.push([x, y]); }
+      else if (C === "H") { x = (rel ? x : 0) + num(); if (cur) cur.push([x, y]); }
+      else if (C === "V") { y = (rel ? y : 0) + num(); if (cur) cur.push([x, y]); }
+      else if (C === "Q") { const ax = (rel ? x : 0) + num(), ay = (rel ? y : 0) + num(), ex = (rel ? x : 0) + num(), ey = (rel ? y : 0) + num(); for (let t = 0.25; t <= 1.001; t += 0.25) { const u = 1 - t; cur.push([u * u * x + 2 * u * t * ax + t * t * ex, u * u * y + 2 * u * t * ay + t * t * ey]); } x = ex; y = ey; }
+      else if (C === "C") { const ax = (rel ? x : 0) + num(), ay = (rel ? y : 0) + num(), bx = (rel ? x : 0) + num(), by = (rel ? y : 0) + num(), ex = (rel ? x : 0) + num(), ey = (rel ? y : 0) + num(); for (let t = 0.2; t <= 1.001; t += 0.2) { const u = 1 - t; cur.push([u * u * u * x + 3 * u * u * t * ax + 3 * u * t * t * bx + t * t * t * ex, u * u * u * y + 3 * u * u * t * ay + 3 * u * t * t * by + t * t * t * ey]); } x = ex; y = ey; }
+      else i++;
+    }
+    if (cur && cur.length > 2) raw.push(cur);
+    const out = raw.map(ring => {
+      const pts = [];
+      for (let k = 0; k < ring.length; k++) {
+        const [x0, y0] = ring[k], [x1, y1] = ring[(k + 1) % ring.length];
+        const segs = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / step));
+        for (let s = 0; s < segs; s++) { const f = s / segs; pts.push([x0 + (x1 - x0) * f, y0 + (y1 - y0) * f]); }
+      }
+      return pts;
+    });
+    polyCache.set(key, out);
+    return out;
+  }
   const glyphs = text => [...text].map(ch => F.glyph(ch)).filter(Boolean);
   function canvas2d() {
     const c = document.createElement("canvas"); stage.appendChild(c);
@@ -573,13 +606,465 @@
     }
   };
 
+  /* ═════════ 09 · CYLINDER — counter-rotating 3D drums of curved vector type ═════════ */
+  const cylinder = {
+    id: "cylinder", theme: "dark", words: "FONTASY",
+    init() {
+      const { ctx, size } = canvas2d();
+      let text = cylinder.words, R = 200, k = 0.1, radPerU = 0.001, bandStep = 120;
+      let bands = [], angles = [0, 2.1, 4.2], spinVel = 0, pol = 1, pulse = 0, pitch = 0.2, tilt = 0;
+      const TRACK = 24;
+
+      function rebuild() {
+        size();
+        R = clamp(Math.min(W * 0.36, H * 0.27), 90, 330);
+        const raw = (text || cylinder.words).trim() || "Oculi";
+        const unit = raw + " · ";
+        const seq = [...unit].map(ch => F.glyph(ch)).filter(Boolean);
+        let unitU = 0;
+        seq.forEach(g => { unitU += g.adv + TRACK; });
+        unitU = Math.max(500, unitU);
+        const targetU = (2 * Math.PI * F.cap) / 0.42;
+        const reps = clamp(Math.round(targetU / unitU), 1, 12);
+        const totalU = reps * unitU;
+        radPerU = (Math.PI * 2) / totalU;
+        k = (2 * Math.PI * R) / totalU;
+        bandStep = F.cap * k * 1.52;
+        bands = [0, 1, 2].map(b => {
+          const items = [];
+          let u = 0;
+          for (let r = 0; r < reps; r++) {
+            for (const g of seq) {
+              if (g.d) items.push({ g, u, band: b, e: eyeState() });
+              u += g.adv + TRACK;
+            }
+          }
+          return items;
+        });
+      }
+
+      return {
+        resize: rebuild,
+        setText(s) { text = (s || cylinder.words).slice(0, 18); rebuild(); },
+        down() { pol = -pol; pulse = 1; spinVel += pol * 1.1; },
+        frame(dt, t) {
+          ctx.fillStyle = INK; ctx.fillRect(0, 0, W, H);
+          const active = P.on && performance.now() - P.last < 1800;
+          const wantPitch = active ? (P.y / Math.max(1, H) - 0.5) * 0.76 : (reduceMotion ? 0.18 : Math.sin(t * 0.38) * 0.24 + 0.10);
+          const wantTilt = active ? (P.x / Math.max(1, W) - 0.5) * -0.15 : (reduceMotion ? -0.04 : Math.cos(t * 0.29) * 0.07);
+          pitch = lerp(pitch, wantPitch, Math.min(1, dt * 6));
+          tilt = lerp(tilt, wantTilt, Math.min(1, dt * 6));
+          if (active && Math.abs(P.vx) > 0.02) spinVel += P.vx * dt * 2.2;
+          spinVel *= Math.exp(-3.4 * dt);
+          pulse = Math.max(0, pulse - dt * 1.8);
+          const baseSpd = reduceMotion ? 0 : 0.34 * pol * (1 + pulse * 1.4);
+          for (let b = 0; b < 3; b++) {
+            const dir = b === 1 ? -1 : 1;
+            angles[b] += (baseSpd * dir + spinVel * dir * 0.9) * dt;
+          }
+
+          const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+          const cosT = Math.cos(tilt), sinT = Math.sin(tilt);
+          const fov = Math.max(W, H) * 1.35, cx = W / 2, cy = H / 2;
+          const proj = (th, y0) => {
+            const x0 = R * Math.sin(th), z0 = R * Math.cos(th);
+            const y1 = y0 * cosP + z0 * sinP, z1 = -y0 * sinP + z0 * cosP;
+            const s = fov / (fov - z1);
+            return [cx + (x0 * cosT - y1 * sinT) * s, cy + (x0 * sinT + y1 * cosT) * s, z1, s];
+          };
+
+          /* subtle architectural cylinder rings */
+          for (let b = 0; b < 3; b++) {
+            const yb = (b - 1) * bandStep;
+            for (const dy of [-F.cap * k * 0.56, F.cap * k * 0.56]) {
+              ctx.beginPath();
+              for (let s = 0; s <= 64; s++) {
+                const [px, py] = proj(s / 64 * Math.PI * 2, yb + dy);
+                if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+              }
+              ctx.strokeStyle = b === 1 ? "rgba(124,132,255,.16)" : "rgba(232,234,237,.06)";
+              ctx.lineWidth = 1; ctx.stroke();
+            }
+          }
+
+          const drawList = [];
+          for (let b = 0; b < 3; b++) {
+            const ang = angles[b], yb = (b - 1) * bandStep;
+            for (const it of bands[b]) {
+              const thC = (it.u + it.g.adv * 0.5) * radPerU + ang;
+              const [sx, sy, zc, sc] = proj(thC, yb);
+              const facing = Math.cos(thC) * cosP - R / fov;
+              drawList.push({ it, ang, yb, thC, sx, sy, zc, sc, facing });
+            }
+          }
+          drawList.sort((a, b) => a.zc - b.zc);
+
+          for (const d of drawList) {
+            const { it, ang, yb, thC, facing } = d;
+            const rings = contoursOf(it.g, 28);
+            ctx.beginPath();
+            for (const ring of rings) {
+              for (let i = 0; i < ring.length; i++) {
+                const [gx, gy] = ring[i];
+                const [px, py] = proj((it.u + gx) * radPerU + ang, yb - (gy - F.cap * 0.46) * k);
+                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+              }
+              ctx.closePath();
+            }
+            if (facing <= 0) {
+              ctx.fillStyle = it.band === 1 ? "rgba(43,54,245,.20)" : "rgba(232,234,237,.085)";
+              ctx.fill("evenodd");
+            } else {
+              const lit = clamp((Math.cos(thC) + 0.12) / 1.12, 0.22, 1);
+              const hi = pulse * 0.45 * (it.band === 1 ? 1 : 0.4);
+              const r = Math.round(lerp(92, 245, lit) * (1 - hi) + 124 * hi);
+              const gCol = Math.round(lerp(99, 246, lit) * (1 - hi) + 132 * hi);
+              const bCol = Math.round(lerp(116, 248, lit) * (1 - hi) + 255 * hi);
+              ctx.fillStyle = `rgb(${r},${gCol},${bCol})`;
+              ctx.fill("evenodd");
+
+              if (it.g.eyes.length && Math.cos(thC) > 0.22) {
+                const nearPtr = P.on && Math.hypot(d.sx - P.x, d.sy - P.y) < R * 0.72;
+                const want = Math.cos(thC) > 0.68 || nearPtr;
+                const o = stepEye(it.e, want, dt);
+                if (o > 0.02) {
+                  const mx = (it.g.eyes[0][0] + it.g.eyes[1][0]) / 2, my = (it.g.eyes[0][1] + it.g.eyes[1][1]) / 2;
+                  const thE = (it.u + mx) * radPerU + ang;
+                  const cosE = Math.cos(thE);
+                  if (cosE > 0.14) {
+                    const [ex, ey, , es] = proj(thE, yb - (my - F.cap * 0.46) * k);
+                    const [ex2, ey2] = proj(thE + 0.04, yb - (my - F.cap * 0.46) * k);
+                    const tang = Math.atan2(ey2 - ey, ex2 - ex);
+                    const localPts = it.g.eyes.map(([gx, gy]) => [(gx - mx) * k, -(gy - my) * k]);
+                    ctx.save();
+                    ctx.translate(ex, ey);
+                    ctx.rotate(tang);
+                    ctx.scale(Math.max(0.15, cosE) * es, Math.max(0.4, cosP) * es);
+                    const lookTarget = P.on ? [P.x, P.y] : [cx + Math.sin(t * 0.8) * R * 0.6, cy + Math.cos(t * 0.6) * R * 0.4];
+                    GF.drawEyes(ctx, F, localPts, k, o, (lx, ly) => {
+                      const wx = ex + lx * cosE * es, wy = ey + ly * es;
+                      const [gxL, gyL] = look(wx, wy, lookTarget[0], lookTarget[1], R * 1.1);
+                      const ct = Math.cos(-tang), st = Math.sin(-tang);
+                      return [gxL * ct - gyL * st, gxL * st + gyL * ct];
+                    }, "#FFFFFF", INK);
+                    ctx.restore();
+                  }
+                }
+              }
+            }
+          }
+        }
+      };
+    }
+  };
+
+  /* ═════════ 10 · ELASTIC — letters bound to a spring-damper proof membrane ═════════ */
+  const elastic = {
+    id: "elastic", theme: "light", words: "Bounce",
+    init() {
+      const { ctx, size } = canvas2d();
+      const GX = 28, GY = 18, N = (GX + 1) * (GY + 1);
+      const dx = new Float32Array(N), dy = new Float32Array(N), vx = new Float32Array(N), vy = new Float32Array(N);
+      let text = elastic.words, lay = null;
+
+      function layout() {
+        size();
+        const s = (text || elastic.words).trim() || "Bounce";
+        let fs = Math.min(H * 0.56, W * 0.82);
+        const tw = F.measure(s) * fs / F.upm;
+        if (tw > W * 0.84) fs *= W * 0.84 / tw;
+        const k = fs / F.upm, w = F.measure(s) * k, x0 = (W - w) / 2, base = (H + F.cap * k * 0.78) / 2;
+        const items = [];
+        let pen = x0;
+        for (const ch of s) {
+          const g = F.glyph(ch); if (!g) continue;
+          if (g.d) items.push({ g, x: pen, y: base, cx: pen + g.adv * k / 2, cy: base - F.cap * k / 2, e: eyeState() });
+          pen += g.adv * k;
+        }
+        lay = { fs, k, x0, w, base, items };
+      }
+
+      function fieldAt(px, py) {
+        const gx = clamp(px / Math.max(1, W) * GX, 0, GX - 0.001);
+        const gy = clamp(py / Math.max(1, H) * GY, 0, GY - 0.001);
+        const i = Math.floor(gx), j = Math.floor(gy), fx = gx - i, fy = gy - j;
+        const i00 = j * (GX + 1) + i, i10 = i00 + 1, i01 = i00 + GX + 1, i11 = i01 + 1;
+        const ox = (dx[i00] * (1 - fx) + dx[i10] * fx) * (1 - fy) + (dx[i01] * (1 - fx) + dx[i11] * fx) * fy;
+        const oy = (dy[i00] * (1 - fx) + dy[i10] * fx) * (1 - fy) + (dy[i01] * (1 - fx) + dy[i11] * fx) * fy;
+        return [px + ox, py + oy, Math.hypot(ox, oy)];
+      }
+
+      function pluck(px, py, strength = 1) {
+        const rad = Math.min(W, H) * 0.34;
+        for (let j = 1; j < GY; j++) for (let i = 1; i < GX; i++) {
+          const idx = j * (GX + 1) + i;
+          const nx = i / GX * W - px, ny = j / GY * H - py, d = Math.hypot(nx, ny) + 1;
+          if (d < rad) {
+            const w = Math.sin((1 - d / rad) * Math.PI) * 780 * strength;
+            vx[idx] += nx / d * w; vy[idx] += ny / d * w;
+          }
+        }
+      }
+
+      return {
+        resize: layout,
+        setText(s) { text = (s || elastic.words).slice(0, 16); layout(); },
+        down(x, y) { pluck(x, y, 1.15); },
+        frame(dt, t) {
+          const cellW = W / GX, cellH = H / GY, maxD = Math.min(cellW, cellH) * 2.2;
+          const active = P.on && performance.now() - P.last < 1600;
+          const rad = Math.min(W, H) * 0.22, rad2 = rad * rad;
+          const damp = Math.exp(-5.0 * dt);
+
+          for (let j = 1; j < GY; j++) for (let i = 1; i < GX; i++) {
+            const q = j * (GX + 1) + i;
+            const avgX = (dx[q - 1] + dx[q + 1] + dx[q - GX - 1] + dx[q + GX + 1]) * 0.25;
+            const avgY = (dy[q - 1] + dy[q + 1] + dy[q - GX - 1] + dy[q + GX + 1]) * 0.25;
+            let ax = -92 * dx[q] + 165 * (avgX - dx[q]);
+            let ay = -92 * dy[q] + 165 * (avgY - dy[q]);
+            const wx = i * cellW, wy = j * cellH;
+            if (active) {
+              const rx = wx - P.x, ry = wy - P.y, d2 = rx * rx + ry * ry;
+              if (d2 < rad2) {
+                const fall = (1 - Math.sqrt(d2) / rad);
+                const w = fall * fall;
+                if (P.down) { ax -= rx * 28 * w; ay -= ry * 28 * w; }
+                ax += clamp(P.vx * 1100, -2600, 2600) * w;
+                ay += clamp(P.vy * 1100, -2600, 2600) * w;
+              }
+            } else if (!reduceMotion) {
+              ax += Math.sin(i * 0.45 + t * 1.9) * Math.cos(j * 0.35 - t * 1.3) * 140;
+              ay += Math.cos(i * 0.38 - t * 1.6) * Math.sin(j * 0.48 + t * 1.4) * 140;
+            }
+            vx[q] = (vx[q] + ax * dt) * damp;
+            vy[q] = (vy[q] + ay * dt) * damp;
+          }
+          for (let j = 1; j < GY; j++) for (let i = 1; i < GX; i++) {
+            const q = j * (GX + 1) + i;
+            dx[q] += vx[q] * dt; dy[q] += vy[q] * dt;
+            const m = Math.hypot(dx[q], dy[q]);
+            if (m > maxD) { dx[q] *= maxD / m; dy[q] *= maxD / m; }
+          }
+
+          ctx.fillStyle = PAPER; ctx.fillRect(0, 0, W, H);
+
+          /* proof membrane grid: subtly highlights high-tension cells in ultramarine */
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = "rgba(14,16,21,.075)";
+          ctx.beginPath();
+          for (let j = 1; j < GY; j++) {
+            for (let i = 0; i <= GX; i++) {
+              const q = j * (GX + 1) + i, px = i * cellW + dx[q], py = j * cellH + dy[q];
+              if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+          }
+          for (let i = 1; i < GX; i++) {
+            for (let j = 0; j <= GY; j++) {
+              const q = j * (GX + 1) + i, px = i * cellW + dx[q], py = j * cellH + dy[q];
+              if (j === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+          }
+          ctx.stroke();
+
+          /* metric baseline & cap-height elastic hairlines */
+          const { k, base } = lay;
+          for (const [yv, col] of [[base, "rgba(43,54,245,.38)"], [base - F.cap * k, "rgba(14,16,21,.16)"], [base - F.xh * k, "rgba(14,16,21,.12)"]]) {
+            ctx.beginPath();
+            for (let s = 0; s <= 56; s++) {
+              const [px, py] = fieldAt(s / 56 * W, yv);
+              if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.strokeStyle = col; ctx.stroke();
+          }
+
+          for (const it of lay.items) {
+            const rings = contoursOf(it.g, 20);
+            let strainSum = 0, cnt = 0;
+            ctx.beginPath();
+            for (const ring of rings) {
+              for (let i = 0; i < ring.length; i++) {
+                const [gx, gy] = ring[i];
+                const [px, py, st] = fieldAt(it.x + gx * k, it.y - gy * k);
+                strainSum += st; cnt++;
+                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+              }
+              ctx.closePath();
+            }
+            const avgStrain = cnt ? strainSum / cnt : 0;
+            const uMix = clamp((avgStrain - 6) / 38, 0, 0.72);
+            ctx.fillStyle = uMix > 0.02 ? `rgb(${Math.round(14 + 29 * uMix)},${Math.round(16 + 38 * uMix)},${Math.round(21 + 224 * uMix)})` : INK;
+            ctx.fill("evenodd");
+
+            if (it.g.eyes.length) {
+              const [ecx, ecy] = fieldAt(it.cx, it.cy);
+              const near = P.on && Math.hypot(ecx - P.x, ecy - P.y) < lay.fs * 0.75;
+              const stretched = avgStrain > 4.5;
+              let o = stepEye(it.e, near || stretched, dt);
+              if (stretched) o = Math.min(1.18, o * (1 + clamp(avgStrain / 90, 0, 0.16)));
+              if (o > 0.02) {
+                const pts = it.g.eyes.map(([ex, ey]) => fieldAt(it.x + ex * k, it.y - ey * k));
+                const mx = (pts[0][0] + pts[1][0]) / 2, my = (pts[0][1] + pts[1][1]) / 2;
+                const ang = pts.length === 2 ? Math.atan2(pts[1][1] - pts[0][1], pts[1][0] - pts[0][0]) : 0;
+                const restDist = pts.length === 2 ? Math.max(1, (it.g.eyes[1][0] - it.g.eyes[0][0]) * k) : 1;
+                const curDist = pts.length === 2 ? Math.hypot(pts[1][0] - pts[0][0], pts[1][1] - pts[0][1]) : 1;
+                const stretchX = clamp(curDist / restDist, 0.72, 1.38);
+                const [topX, topY] = fieldAt(mx, my - 20), [botX, botY] = fieldAt(mx, my + 20);
+                const stretchY = clamp(Math.hypot(botX - topX, botY - topY) / 40, 0.72, 1.38);
+
+                ctx.save();
+                ctx.translate(mx, my);
+                ctx.rotate(ang);
+                ctx.scale(stretchX, stretchY);
+                const localPts = pts.length === 2 ? [[-restDist / 2, 0], [restDist / 2, 0]] : [[0, 0]];
+                const lookTarget = P.on ? [P.x, P.y] : null;
+                GF.drawEyes(ctx, F, localPts, k, o, lookTarget ? (lx, ly) => {
+                  const [gxL, gyL] = look(mx + lx, my + ly, lookTarget[0], lookTarget[1], lay.fs * 1.1);
+                  const ca = Math.cos(-ang), sa = Math.sin(-ang);
+                  return [gxL * ca - gyL * sa, gxL * sa + gyL * ca];
+                } : null, "#FFFFFF", INK);
+                ctx.restore();
+              }
+            }
+          }
+        }
+      };
+    }
+  };
+
+  /* ═════════ 11 · SLIT WAVE — precision optical louvers with ultramarine refraction ═════════ */
+  const louvers = {
+    id: "louvers", theme: "dark", words: "OPTIC",
+    init() {
+      const { ctx, size } = canvas2d();
+      const N = 56;
+      const strips = Array.from({ length: N }, () => ({ off: 0, v: 0 }));
+      let text = louvers.words, vertical = false, lay = null, kick = 0;
+
+      function layout() {
+        size();
+        const s = (text || louvers.words).trim() || "OPTIC";
+        let fs = Math.min(H * 0.62, W * 0.84);
+        const tw = F.measure(s) * fs / F.upm;
+        if (tw > W * 0.84) fs *= W * 0.84 / tw;
+        const k = fs / F.upm, w = F.measure(s) * k, x0 = (W - w) / 2, base = (H + F.cap * k * 0.82) / 2;
+        const items = [];
+        let pen = x0;
+        for (const ch of s) {
+          const g = F.glyph(ch); if (!g) continue;
+          if (g.d) {
+            const eyePts = g.eyes.map(([ex, ey]) => [pen + ex * k, base - ey * k]);
+            const eyeY = eyePts.length ? eyePts.reduce((a, p) => a + p[1], 0) / eyePts.length : base - F.cap * k / 2;
+            const eyeX = eyePts.length ? eyePts.reduce((a, p) => a + p[0], 0) / eyePts.length : pen + g.adv * k / 2;
+            items.push({ g, x: pen, y: base, cx: pen + g.adv * k / 2, cy: base - F.cap * k / 2, eyePts, eyeX, eyeY, e: eyeState(), o: 0 });
+          }
+          pen += g.adv * k;
+        }
+        lay = { fs, k, x0, w, base, items, eyeMargin: F.eye.h * 0.85 * k };
+      }
+
+      return {
+        resize: layout,
+        setText(s) { text = (s || louvers.words).slice(0, 14); layout(); },
+        down() {
+          vertical = !vertical;
+          kick = 1;
+          strips.forEach((st, i) => { st.v += Math.sin(i / N * Math.PI * 3) * 620 * (i % 2 ? 1 : -1); });
+        },
+        frame(dt, t) {
+          ctx.fillStyle = INK; ctx.fillRect(0, 0, W, H);
+          const span = vertical ? W : H, step = span / N;
+          const active = P.on && performance.now() - P.last < 1800;
+          const pPos = vertical ? P.x : P.y;
+          const pVel = vertical ? P.vy : P.vx;
+          const lensR = span * 0.19;
+          kick = Math.max(0, kick - dt * 2.2);
+
+          for (let i = 0; i < N; i++) {
+            const st = strips[i], u = (i + 0.5) / N, cPos = (i + 0.5) * step;
+            let tgt = 0;
+            if (!reduceMotion) {
+              const idleAmp = (active ? 0.32 : 1) * lay.fs * 0.085;
+              tgt += Math.sin(u * Math.PI * 3.5 - t * 2.3) * idleAmp + Math.sin(u * Math.PI * 7 + t * 1.5) * idleAmp * 0.28;
+            }
+            if (active) {
+              const d = (cPos - pPos) / lensR;
+              if (Math.abs(d) < 2.2) {
+                const env = Math.exp(-d * d * 1.65);
+                tgt += d * env * lay.fs * 0.34 + clamp(pVel * 65, -lay.fs * 0.25, lay.fs * 0.25) * env;
+              }
+            }
+            if (reduceMotion) { st.off = lerp(st.off, tgt, Math.min(1, dt * 14)); st.v = 0; }
+            else {
+              st.v += ((tgt - st.off) * 195 - st.v * 15.5) * dt;
+              st.off += st.v * dt;
+            }
+          }
+
+          /* update each glyph's eye state once per frame */
+          const { k, items, eyeMargin } = lay;
+          for (const it of items) {
+            const idx = clamp(Math.floor((vertical ? it.eyeX : it.eyeY) / step), 0, N - 1);
+            const sheared = Math.abs(strips[idx].off) > lay.fs * 0.045;
+            const near = P.on && Math.hypot(it.cx - P.x, it.cy - P.y) < lay.fs * 0.85;
+            it.o = stepEye(it.e, near || sheared || kick > 0.2, dt);
+          }
+
+          /* subtle architectural louver lines */
+          for (let i = 0; i < N; i++) {
+            const pos = Math.round(i * step), disp = Math.abs(strips[i].off);
+            const hi = clamp(disp / (lay.fs * 0.18), 0, 1);
+            ctx.fillStyle = hi > 0.15 ? `rgba(124,132,255,${(0.04 + hi * 0.18).toFixed(3)})` : "rgba(232,234,237,.04)";
+            if (vertical) ctx.fillRect(pos, 0, 1, H); else ctx.fillRect(0, pos, W, 1);
+          }
+
+          const lookAt = P.on ? [P.x, P.y] : [W / 2 + Math.sin(t * 0.9) * W * 0.3, H / 2 + Math.cos(t * 0.7) * H * 0.25];
+
+          for (let i = 0; i < N; i++) {
+            const s0 = Math.round(i * step), s1 = Math.round((i + 1) * step), off = strips[i].off;
+            if (s1 <= s0) continue;
+            const cPos = (s0 + s1) * 0.5;
+            ctx.save();
+            ctx.beginPath();
+            if (vertical) ctx.rect(s0, 0, s1 - s0, H); else ctx.rect(0, s0, W, s1 - s0);
+            ctx.clip();
+
+            const ox = vertical ? 0 : off, oy = vertical ? off : 0;
+
+            /* ultramarine registration prism echo behind actively sheared strips */
+            if (Math.abs(off) > 1.4) {
+              ctx.fillStyle = ULTRA;
+              const ex = ox * 1.34, ey = oy * 1.34;
+              for (const it of items) {
+                ctx.save(); ctx.translate(it.x + ex, it.y + ey); ctx.scale(k, -k); ctx.fill(it.g._p); ctx.restore();
+              }
+            }
+
+            ctx.fillStyle = PAPER;
+            for (const it of items) {
+              ctx.save(); ctx.translate(it.x + ox, it.y + oy); ctx.scale(k, -k); ctx.fill(it.g._p); ctx.restore();
+            }
+
+            for (const it of items) {
+              if (it.o <= 0.02 || !it.eyePts.length) continue;
+              const eCoord = (vertical ? it.eyeX : it.eyeY) + (vertical ? ox : oy);
+              if (Math.abs(cPos - eCoord) > step + eyeMargin) continue;
+              const pts = it.eyePts.map(([px, py]) => [px + ox, py + oy]);
+              GF.drawEyes(ctx, F, pts, k, it.o, (sx, sy) => look(sx, sy, lookAt[0], lookAt[1], lay.fs * 1.2), "#FFFFFF", INK);
+            }
+            ctx.restore();
+          }
+        }
+      };
+    }
+  };
+
   function fallbackNote() {
     const d = document.createElement("div"); d.className = "pg-fallback mono"; d.textContent = "—"; stage.appendChild(d);
     return { resize() {}, setText() {}, frame() {}, destroy() { d.remove(); } };
   }
 
   /* ═════════ room: switching, input, pointer ═════════ */
-  const FX = [watchers, blocks, dust, gravity, contours, trail, field, kaleido];
+  const FX = [watchers, blocks, dust, gravity, contours, trail, field, kaleido, cylinder, elastic, louvers];
   const input = $("#pgText"), list = $("#pgList");
   let cur = -1, inst = null;
 
